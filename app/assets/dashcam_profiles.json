@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "about": "One entry per dashcam family. Adding a model means adding data here, not code. 'status' says how far each entry has been checked: 'sim' = works against python/sim/dashcam_sim.py only, 'unverified' = endpoints come from public documentation or community notes and have not been tried on a real camera, 'detect-only' = the app can recognize the family but cannot read frames from it yet.",
+  "profiles": [
+    {
+      "id": "novatek",
+      "name": "Novatek-based (VIOFO, ROVE and many rebrands)",
+      "status": "sim",
+      "hosts": ["192.168.1.254"],
+      "probe": {"kind": "http", "port": 80, "path": "/?custom=1&cmd=3012", "expect": "<Function>"},
+      "prepare": [
+        {"port": 80, "path": "/?custom=1&cmd=3016"},
+        {"port": 80, "path": "/?custom=1&cmd=2015&par=1"}
+      ],
+      "live_link": {"port": 80, "path": "/?custom=1&cmd=2019", "pattern": "MovieLiveViewLink>([^<]+)"},
+      "recording": {"port": 80, "path": "/?custom=1&cmd=3014", "pattern": "<Cmd>2001</Cmd>\\s*<Status>(\\d+)</Status>"},
+      "sources": [
+        {"type": "mjpeg", "port": 8192, "path": "/"},
+        {"type": "rtsp", "port": 554, "path": "/xxx.mov"}
+      ],
+      "notes": "HTTP command interface on port 80. Live view is MJPEG on port 8192 on older firmware and RTSP (H.264) on newer firmware. Cmd 2019 returns the live-view link when the firmware supports it. Only one live-view client at a time, so close the dashcam's own phone app."
+    },
+    {
+      "id": "blackvue",
+      "name": "BlackVue",
+      "status": "unverified",
+      "hosts": ["10.99.77.1"],
+      "probe": {"kind": "http", "port": 80, "path": "/Config/version.bin", "expect": ""},
+      "sources": [
+        {"type": "mjpeg", "role": "cmd", "port": 80, "path": "/blackvue_live.cgi?direction=F"}
+      ],
+      "notes": "Endpoints from community documentation. The live-view stream format has not been confirmed on a real camera; the test screen will show whether it yields JPEG frames."
+    },
+    {
+      "id": "ambarella",
+      "name": "Ambarella-based (some Thinkware, YI and others)",
+      "status": "unverified",
+      "hosts": ["192.168.42.1"],
+      "probe": {"kind": "tcp", "port": 7878},
+      "sources": [
+        {"type": "rtsp", "port": 554, "path": "/live"}
+      ],
+      "notes": "JSON control on TCP port 7878 and RTSP on port 554. Some models need a session token over port 7878 before the stream starts; that step is not implemented."
+    },
+    {
+      "id": "ddpai",
+      "name": "DDPAI",
+      "status": "detect-only",
+      "hosts": ["193.168.0.1"],
+      "probe": {"kind": "tcp", "port": 80},
+      "sources": [],
+      "notes": "Live view is raw H.264 on TCP port 6200 after session commands on port 80. Not implemented; the app falls back to the phone camera."
+    },
+    {
+      "id": "generic-mjpeg",
+      "name": "Generic MJPEG over HTTP",
+      "status": "sim",
+      "hosts": [],
+      "sources": [
+        {"type": "mjpeg", "port": 8192, "path": "/"},
+        {"type": "mjpeg", "port": 8080, "path": "/?action=stream"},
+        {"type": "mjpeg", "port": 80, "path": "/video"},
+        {"type": "mjpeg", "port": 8081, "path": "/"}
+      ],
+      "notes": "Tried when no known family answers. Also matches the laptop simulator in mjpeg-only mode."
+    },
+    {
+      "id": "generic-rtsp",
+      "name": "Generic RTSP (H.264)",
+      "status": "sim",
+      "hosts": [],
+      "sources": [
+        {"type": "rtsp", "port": 554, "path": "/live"},
+        {"type": "rtsp", "port": 554, "path": "/"},
+        {"type": "rtsp", "port": 554, "path": "/xxx.mov"},
+        {"type": "rtsp", "port": 8554, "path": "/live"}
+      ],
+      "notes": "Tried when no known family answers. The phone cannot decode this video itself, so it sends a short clip to the checker, which decodes it."
+    }
+  ]
+}

@@ -78,7 +78,15 @@ def test_store_upserts_and_filters(tmp_path):
     assert first["id"] == second["id"]
     assert second["properties"]["cam2wzdx_verification"]["status"] == "INACTIVE"
     assert second["properties"]["core_details"]["creation_date"] == first["properties"]["core_details"]["creation_date"]
-    other = store.add(_rec(device_id="phone-2", source_event_id="other"))
+    assert second["properties"]["cam2wzdx_verification"]["pass_count"] == 2
+    # A pass from another vehicle updates the same work zone record. The feed
+    # carries no phone or vehicle id.
+    third = store.add(_rec(device_id="another-pass", status="INACTIVE", worker_present=False))
+    assert third["id"] == first["id"]
+    assert third["properties"]["cam2wzdx_verification"]["pass_count"] == 3
+    assert "device_id" not in third["properties"]["cam2wzdx_verification"]
+    assert "another-pass" not in str(store.geojson())
+    other = store.add(_rec(source_event_id="other"))
     assert other["id"] != first["id"]
     doc = store.geojson()
     assert doc["type"] == "FeatureCollection"
@@ -92,4 +100,5 @@ def test_store_upserts_and_filters(tmp_path):
     # Reload from disk.
     again = VerificationStore(tmp_path / "feed.json")
     assert len(again.geojson()["features"]) == 2
-    assert len(again.recent()) == 3
+    assert len(again.recent()) == 4
+    assert again.add(_rec())["properties"]["cam2wzdx_verification"]["pass_count"] == 4

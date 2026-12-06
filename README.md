@@ -16,16 +16,24 @@ research, not a driving instruction.
    geofence from FDOT WZDx, or the bundled sample
         |  Wi-Fi (dashcam)          cellular, or a queue if that Wi-Fi has no route
         v                           v
- fake or real Novatek dashcam      checker (FastAPI)
-   :8080 command API                 POST /verify
-   :8192 MJPEG live view             GET  /feed/wzdx   our verification feed
+ fake or real dashcam              checker (FastAPI)
+   found by its family's handshake   POST /verify      JPEG frames, or a short
+   frames: MJPEG, or RTSP (H.264)                      H.264 clip it decodes
+   fallback: the phone's own camera  GET  /feed/wzdx   our verification feed
 ```
+
+The app is not tied to one dashcam. Each dashcam family is an entry in
+`app/assets/dashcam_profiles.json`; the app finds out which one is on the
+Wi-Fi and how to get pictures from it. See
+[Dashcam compatibility](#dashcam-compatibility).
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `python/sim/` | Fake dashcam. Novatek-style HTTP plus one-client MJPEG. `SOURCES.md` says what is copied from public notes and what is guessed. |
+| `python/sim/` | Fake dashcam. Novatek-style HTTP plus one-client MJPEG by default; `--family` imitates other dashcam kinds, including RTSP video. `SOURCES.md` says what is copied from public notes and what is guessed. |
+| `app/assets/dashcam_profiles.json` | One entry per dashcam family: its usual address, how to recognize it, how to get frames. |
+| `app/tool/probe.dart` | The app's dashcam test, runnable from a laptop that is on a dashcam's Wi-Fi. |
 | `python/server/` | Checker. `POST /frames`, `POST /verify`, `GET /feed/wzdx`. |
 | `python/footage/` | Demo playlist (drawn scene). `prepare_footage.py` downloads CMU ROADWork clips. |
 | `python/detector/train/` | Optional ROADWork fine-tune. Weights are not in git. |
@@ -136,6 +144,77 @@ asset is the way to share it.
 Ultralytics YOLO is AGPL-3.0. Inference stays on the server. The app does not
 bundle it. The heuristic path does not import Ultralytics.
 
+## Dashcam compatibility
+
+Design decisions that keep the app independent of any one dashcam:
+
+1. **Profiles are data.** `app/assets/dashcam_profiles.json` has one entry per
+   dashcam family: usual address, a handshake that identifies it, warm-up
+   commands, and an ordered list of frame sources. Supporting another model
+   usually means adding an entry, not code. Each entry carries a `status` that
+   says how far it has been checked.
+2. **Auto-detect.** With dashcam type "Auto" (the default) the app looks at the
+   address in Settings, the Wi-Fi gateway (a dashcam is its own access point,
+   so the gateway is the dashcam whatever the brand), and each family's usual
+   address. It only probes private addresses.
+3. **A fixed order of frame sources.** A single-JPEG snapshot URL if the
+   profile has one, then an MJPEG stream, then RTSP video, then the phone's own
+   rear camera (off by default; Settings).
+4. **RTSP without a decoder on the phone.** For an RTSP (H.264) live view the
+   app records about 2.5 seconds starting at a key frame and sends that clip
+   to the checker, which decodes it and samples the frames. This is the same
+   path the ESP32 unit needs, since it cannot decode H.264 either. H.265 is
+   reported but not supported.
+5. **A test screen that explains itself.** Settings > "Test this dashcam"
+   lists every step it tried, shows the first frame, says whether the dashcam
+   kept recording during live view (where the family can report that), and
+   saves a JSON report. "Use this dashcam" copies the result into Settings.
+   Nothing is uploaded.
+
+| Profile | Recognized by | Frames from | Checked against |
+|---|---|---|---|
+| `novatek` (VIOFO, ROVE, many rebrands) | HTTP command 3012 on port 80 | the link from command 2019, MJPEG :8192, RTSP :554 | the simulator only |
+| `blackvue` | `/Config/version.bin` | `/blackvue_live.cgi` as MJPEG | the simulator only; the real stream format is unconfirmed |
+| `ambarella` (some Thinkware, YI) | TCP 7878 open at 192.168.42.1 | RTSP :554 `/live` | nothing; some models need a session token first, not implemented |
+| `ddpai` | its own address, 193.168.0.1 | none yet (raw H.264 on TCP 6200) | nothing; falls back to the phone camera |
+| `generic-mjpeg` | a JPEG stream on a common port | MJPEG | the simulator |
+| `generic-rtsp` | an H.264 RTSP stream on a common path | RTSP | the simulator |
+
+No profile has been run against a real dashcam yet. Garmin and other brands
+with no local interface need the phone-camera fallback.
+
+Try each family on a laptop:
+
+```zsh
+python python/sim/dashcam_sim.py --family novatek-rtsp --cmd-port 8080 --rtsp-port 8554 --loop
+cd app && dart run tool/probe.dart --host 127.0.0.1 --cmd-port 8080 --rtsp-port 8554
+```
+
+`--family` is one of `novatek`, `novatek-rtsp`, `blackvue`, `mjpeg-only`,
+`rtsp-only`, `closed`. The RTSP live view plays `python/sim/data/cones.h264`;
+`python/sim/make_h264.py` makes another clip from a drawn scene or a video
+file (needs ffmpeg).
+
+With a real dashcam, join the laptop to the dashcam's Wi-Fi, close the
+dashcam's phone app, and run `dart run tool/probe.dart`. It writes
+`dashcam-test-report.json`. Please keep that file: it is how a profile moves
+from "unverified" to checked.
+
+## Privacy and direction of travel
+
+- **No device ID.** Each pass through a work zone is sent with a new random
+  ID. The checker's `device_id` field carries that value. The verification
+  feed has one record per work zone with a `pass_count`, and no phone,
+  vehicle or driver identifier.
+- **Direction check.** A work zone triggers a capture only when the vehicle is
+  heading the way that zone's traffic flows, so work on the other side of the
+  road is ignored. The expected bearing comes from the WZDx geometry (its
+  coordinates are in the direction of travel) or, for a single point, from the
+  direction word with a wider tolerance. If either side is unknown the check
+  is skipped. Settings can turn it off.
+- Not done yet: blurring faces and plates and deleting frames after checking.
+  The checker still saves `/frames` uploads to disk unless `SAVE_FRAMES=0`.
+
 ## Real phone and a real dashcam
 
 The debug APK from CI (`cam2wzdx-debug-apk`) installs on Android 10+
@@ -150,24 +229,24 @@ Two setups:
    host to the Mac's LAN address (`ipconfig getifaddr en0`), not `10.0.2.2`.
    Replay or GPS both work. This does not exercise the dashcam access point.
 
-2. **Real Novatek / Viofo-style camera.** The camera is its own access point,
-   usually at `192.168.1.254`, command port 80, MJPEG on port 8192. That AP
-   has no internet, so a phone that simply joins it cannot upload. Settings:
-   dashcam host `192.168.1.254`, command port 80, live-view port 8192, adapter
-   "Novatek HTTP", and **Bind dashcam Wi-Fi** with the camera SSID and
-   password. Android's `WifiNetworkSpecifier` asks the user to join that
-   network. Dashcam HTTP goes through a localhost proxy socket-bound to that
-   Wi-Fi. Uploads are not bound to it, so they use cellular when the phone
-   has it. The checker URL must be reachable from cellular (a lab machine on
-   a public address, not the Mac's `192.168.x.x`). If there is no route, the
-   capture is queued on disk and **Upload queue** sends it later. That queue
-   is also the path for a Wi-Fi-only device: capture while joined to the
-   camera, upload after leaving that network.
+2. **Real dashcam.** The camera is its own access point with no internet, so
+   a phone that simply joins it cannot upload. In Settings turn on **Bind
+   dashcam Wi-Fi** and enter the camera's Wi-Fi name and password, then run
+   **Test this dashcam** and tap **Use this dashcam**. Leave the address and
+   ports blank or 0 unless the test filled them in. Android's
+   `WifiNetworkSpecifier` asks the user to join that network. Dashcam traffic
+   (HTTP, and RTSP through a `CONNECT` tunnel) goes through a localhost proxy
+   socket-bound to that Wi-Fi. Uploads are not bound to it, so they use
+   cellular when the phone has it. The checker URL must be reachable from
+   cellular (a lab machine on a public address, not the Mac's `192.168.x.x`).
+   If there is no route, the capture is queued on disk and **Upload queue**
+   sends it later. That queue is also the path for a Wi-Fi-only device:
+   capture while joined to the camera, upload after leaving that network.
 
-The first real camera check is still the one in `python/sim/SOURCES.md`:
-`curl -v http://192.168.1.254:8192/ | head -c 600` and
-`curl "http://192.168.1.254/?custom=1&cmd=3014"`. Paste anything that differs
-into that file. RTSP is not implemented. The live view is MJPEG.
+Close the dashcam's own phone app first; most dashcams serve one client at a
+time. The phone-camera fallback works only while the app is on screen (a
+mounted phone), because Android does not let an app open the camera from the
+background.
 
 The foreground service posts a notification ("Cam2WZDx") so Android is less
 likely to kill the process while the screen is off. The geofence loop itself
@@ -227,8 +306,8 @@ as `related_road_events` of type `related-work-zone`.
 ## Tests, and what they do not cover
 
 ```zsh
-python -m pytest          # fake dashcam, heuristic, vote, WZDx feed, sim → checker
-cd app && flutter test    # geofence, replay, both adapters, upload queue, UI smoke
+python -m pytest          # fake dashcam and its families, RTSP, heuristic, vote, WZDx feed, sim → checker
+cd app && flutter test    # geofence and direction, replay, profiles, auto-detect, RTSP, upload queue, UI smoke
 ```
 
 CI (`.github/workflows/ci.yml`) runs those and uploads a debug APK artifact
@@ -237,16 +316,25 @@ named `cam2wzdx-debug-apk`.
 Covered without hardware: Novatek command replies, the single live-view
 client, MJPEG framing, the 3-of-5 vote, the heuristic on the drawn scene, an
 end-to-end grab from the simulator into `/feed/wzdx`, geofence entry and
-hysteresis, the bundled replay crossing the sample zone, both dashcam
-adapters against a scripted transport, and the upload queue (fail, persist,
-flush).
+hysteresis, the direction-of-travel check, the bundled replay crossing the
+sample zone, the profile file, auto-detect against scripted networks (each
+family, an unknown camera, a non-dashcam, nothing at all), the source
+fallback order including the phone camera, RTSP (session, RTP unpacking,
+waiting for a key frame, H.265 and password errors), an RTSP clip from the
+simulator decoded by the checker into an ACTIVE verdict, per-pass IDs, and
+the upload queue (fail, persist, flush).
 
 Not covered, because this environment has no phone and no dashcam:
 
 - `WifiNetworkSpecifier`, the localhost proxy, and cellular-versus-Wi-Fi
   routing on a real device.
 - The foreground service keeping a capture alive with the screen off.
-- A real camera's MJPEG boundary, snapshot command, or RTSP.
+- Any real camera. Every profile is checked against the simulator only; a
+  real camera's MJPEG boundary, RTSP quirks, or BlackVue stream format may
+  differ.
+- The Android side of auto-detect: the gateway lookup and the proxy's RTSP
+  tunnel compile but have not run on a device.
+- The phone camera fallback (needs a real camera and a permission dialog).
 - GPS accuracy, background location permission dialogs, and Android's
   Wi-Fi join prompt.
 - The ROADWork YOLO checkpoint. It is not in the repo. Training and the

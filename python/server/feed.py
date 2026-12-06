@@ -114,7 +114,8 @@ def build_feature(rec: dict, *, feature_id: str, created: str, start_date: str, 
         "weights_source": rec.get("weights_source"),
         "source_feed_event_id": source_id,
         "cross_check": rec.get("cross_check"),
-        "device_id": rec.get("device_id"),
+        "pass_count": rec.get("pass_count") or 1,
+        "frame_source": rec.get("frame_source"),
         "frame_count": rec.get("frame_count"),
         "advisory_only": True,
         "end_date_assumed": True,
@@ -197,7 +198,14 @@ def feed_document(features: list[dict], now: str | None = None) -> dict:
 
 
 class VerificationStore:
-    """Latest feature per device+event, plus a short history of every submission."""
+    """Latest feature per work zone, plus a short history of every submission.
+
+    A record is keyed by the work zone (the source feed's event id, or a ~100 m
+    location cell when there is none), not by who sent it. Each pass arrives
+    with a random one-time id, so the feed never carries a phone, vehicle or
+    driver identifier, and a later pass updates the zone's record and raises its
+    pass_count.
+    """
 
     def __init__(self, path: Path, valid_minutes: int = VALID_MINUTES_DEFAULT):
         self.path = Path(path)
@@ -206,18 +214,21 @@ class VerificationStore:
         self.created: dict[str, tuple[str, str]] = {}  # key -> (feature id, created iso)
         self.starts: dict[str, str] = {}
         self.history: list[dict] = []
+        self.passes: dict[str, int] = {}
         self._lock = threading.Lock()
         self._load()
 
-    def _key(self, device_id: str, source_event_id: str | None, lat: float, lon: float) -> str:
+    def _key(self, source_event_id: str | None, lat: float, lon: float) -> str:
         if source_event_id:
-            return f"{device_id}|{source_event_id}"
-        return f"{device_id}|{round(lat, 3):.3f}|{round(lon, 3):.3f}"
+            return f"event|{source_event_id}"
+        return f"cell|{round(lat, 3):.3f}|{round(lon, 3):.3f}"
 
     def add(self, rec: dict) -> dict:
         with self._lock:
             now = iso()
-            key = self._key(rec.get("device_id") or "phone", rec.get("source_event_id"), float(rec["lat"]), float(rec["lon"]))
+            key = self._key(rec.get("source_event_id"), float(rec["lat"]), float(rec["lon"]))
+            self.passes[key] = self.passes.get(key, 0) + 1
+            rec = {**rec, "pass_count": self.passes[key]}
             if key in self.created:
                 fid, created = self.created[key]
                 start = self.starts[key]
@@ -233,7 +244,8 @@ class VerificationStore:
             self.history.append(
                 {
                     "id": fid,
-                    "device_id": rec.get("device_id"),
+                    "pass_id": rec.get("pass_id") or rec.get("device_id"),
+                    "frame_source": rec.get("frame_source"),
                     "status": rec.get("status"),
                     "votes": rec.get("votes"),
                     "worker_present": bool(rec.get("worker_present")),
@@ -275,6 +287,7 @@ class VerificationStore:
         self.history = doc.get("history") or []
         self.created = {k: tuple(v) for k, v in (doc.get("created") or {}).items()}
         self.starts = doc.get("starts") or {}
+        self.passes = doc.get("passes") or {}
 
     def _save_locked(self):
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -283,6 +296,7 @@ class VerificationStore:
             "history": self.history,
             "created": self.created,
             "starts": self.starts,
+            "passes": self.passes,
         }
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(payload))

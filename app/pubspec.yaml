@@ -14,6 +14,7 @@ dependencies:
   geolocator: ^13.0.2
   path_provider: ^2.1.5
   material_ui: ^1.12.0
+  camera: ^0.12.2
 
 dev_dependencies:
   flutter_test:
@@ -26,3 +27,4 @@ flutter:
     - assets/sample_wzdx.geojson
     - assets/replay_route.geojson
     - assets/replay_route.gpx
+    - assets/dashcam_profiles.json
