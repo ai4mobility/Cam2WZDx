@@ -200,6 +200,30 @@ dashcam's phone app, and run `dart run tool/probe.dart`. It writes
 `dashcam-test-report.json`. Please keep that file: it is how a profile moves
 from "unverified" to checked.
 
+### Two-minute laptop demo, no emulator
+
+Three Terminal windows, from the repository folder. The two `dart` tools run
+the app's own logic (auto-detect, geofence, capture, upload) from the command
+line.
+
+```zsh
+# 1. simulated dashcam
+python python/sim/dashcam_sim.py --loop
+
+# 2. checker (WZDX_ENABLE=0 skips the online FDOT lookup, so it works offline)
+cd python && WZDX_ENABLE=0 uvicorn server.app:app --port 8000
+
+# 3. the "phone"
+cd app && flutter pub get
+dart run tool/probe.dart --host 127.0.0.1 --cmd-port 8080 --only   # test the dashcam
+dart run tool/drive.dart --host 127.0.0.1 --cmd-port 8080          # replay a drive
+dart run tool/drive.dart --host 127.0.0.1 --cmd-port 8080 --reverse  # other direction: no capture
+```
+
+Then open <http://127.0.0.1:8000/feed/wzdx>. Restart the simulator with
+`--family novatek-rtsp` (add `--rtsp-port 8554` to the `dart` commands),
+`blackvue` or `closed` to show other dashcams.
+
 ## Privacy and direction of travel
 
 - **No device ID.** Each pass through a work zone is sent with a new random

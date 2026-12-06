@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../src/dashcam.dart';
 import '../src/feed_cache.dart';
 import '../src/feed_loader.dart';
+import '../src/history_log.dart';
 import '../src/location.dart';
 import '../src/monitor.dart';
 import '../src/phone_camera.dart';

@@ -5,7 +5,7 @@
 //
 //   dart run tool/probe.dart                       # try the usual dashcam addresses
 //   dart run tool/probe.dart --host 192.168.1.254  # try one address first
-//   dart run tool/probe.dart --host 127.0.0.1 --cmd-port 8080   # the simulator
+//   dart run tool/probe.dart --host 127.0.0.1 --cmd-port 8080 --only   # the simulator
 //
 // It prints what it found and writes dashcam-test-report.json.
 import 'dart:io';
@@ -22,11 +22,14 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--help') || args.contains('-h')) {
     stdout.writeln('usage: dart run tool/probe.dart [--host IP] [--cmd-port N] [--stream-port N] '
-        '[--rtsp-port N] [--profiles FILE] [--out FILE] [--save-frame FILE]');
+        '[--rtsp-port N] [--only] [--profiles FILE] [--out FILE] [--save-frame FILE]');
     return;
   }
   final profiles = ProfileSet.parse(File(opt('--profiles') ?? 'assets/dashcam_profiles.json').readAsStringSync());
-  final hosts = DashcamProber.candidateHosts(profiles: profiles, userHost: opt('--host'));
+  // --only: test just the --host address, not the usual dashcam addresses too.
+  final hosts = args.contains('--only') && opt('--host') != null
+      ? [opt('--host')!]
+      : DashcamProber.candidateHosts(profiles: profiles, userHost: opt('--host'));
   final prober = DashcamProber(profiles: profiles, transport: HttpDashcamTransport());
   final report = await prober.run(
     hosts: hosts,
