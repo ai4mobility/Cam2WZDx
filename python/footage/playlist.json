@@ -1,0 +1,12 @@
+{
+  "note": "Default demo playlist. scene=cones is drawn by the simulator (orange cones and a yellow vest). It is not a recording. After python footage/prepare_footage.py, point the simulator at playlist.roadwork.json for CMU ROADWork clips.",
+  "clips": [
+    {
+      "id": "demo",
+      "file": "synthetic",
+      "scene": "cones",
+      "duration_s": 60,
+      "gps": [28.062, -82.4139]
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Runtime for the fake dashcam and the checker (heuristic backend).
+# Python 3.11+. YOLO backends are optional: see requirements-ml.txt.
+numpy>=1.26
+opencv-python-headless>=4.9
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+requests>=2.31
+pydantic>=2
