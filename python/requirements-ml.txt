@@ -1,0 +1,13 @@
+# Optional. Only needed for WZ_BACKEND=roadwork (fine-tuned or stock YOLO11n)
+# and WZ_BACKEND=world. Ultralytics YOLO is AGPL-3.0 and is not imported by the
+# default heuristic backend, and it is not bundled in the Android app.
+#
+# On an Apple Silicon Mac, the PyPI torch wheel includes MPS:
+#   pip install -r requirements-ml.txt
+#   WZ_DEVICE=mps WZ_BACKEND=roadwork uvicorn server.app:app --host 0.0.0.0 --port 8000
+numpy>=1.26
+torch>=2.3
+torchvision
+ultralytics>=8.3
+# YOLO-World (WZ_BACKEND=world) also needs the CLIP extra on first use:
+#   pip install git+https://github.com/ultralytics/CLIP.git

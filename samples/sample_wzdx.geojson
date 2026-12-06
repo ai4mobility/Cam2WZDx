@@ -1,0 +1,91 @@
+{
+  "feed_info": {
+    "feed_info_id": "cam2wzdx-sample",
+    "update_date": "2026-12-06T00:00:00Z",
+    "publisher": "Cam2WZDx sample (not FDOT)",
+    "version": "4.2",
+    "data_sources": [
+      {
+        "data_source_id": "cam2wzdx-sample",
+        "organization_name": "University of South Florida Cam2WZDx"
+      }
+    ]
+  },
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "id": "sample-usf-wz-001",
+      "type": "Feature",
+      "properties": {
+        "core_details": {
+          "event_type": "work-zone",
+          "data_source_id": "cam2wzdx-sample",
+          "road_names": [
+            "Demo Corridor"
+          ],
+          "direction": "northbound",
+          "name": "Sample work zone",
+          "description": "Offline sample for the Cam2WZDx emulator demo. Not an FDOT event."
+        },
+        "start_date": "2026-12-06T00:00:00Z",
+        "end_date": "2026-12-07T00:00:00Z",
+        "vehicle_impact": "unknown",
+        "location_method": "other",
+        "is_start_position_verified": false,
+        "is_end_position_verified": false,
+        "is_start_date_verified": false,
+        "is_end_date_verified": false,
+        "cam2wzdx_geofence_radius_m": 120
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            -82.4139,
+            28.06
+          ],
+          [
+            -82.4139,
+            28.0604
+          ],
+          [
+            -82.4139,
+            28.0608
+          ],
+          [
+            -82.4139,
+            28.0612
+          ],
+          [
+            -82.4139,
+            28.0616
+          ],
+          [
+            -82.4139,
+            28.062
+          ],
+          [
+            -82.4139,
+            28.0624
+          ],
+          [
+            -82.4139,
+            28.0628
+          ],
+          [
+            -82.4139,
+            28.0632
+          ],
+          [
+            -82.4139,
+            28.0636
+          ],
+          [
+            -82.4139,
+            28.064
+          ]
+        ]
+      }
+    }
+  ]
+}

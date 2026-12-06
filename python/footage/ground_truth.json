@@ -1,0 +1,673 @@
+{
+ "definition": "Per-second ground truth, hand-labeled from 1 fps contact sheets on 2026-12-05 by the build agent (single annotator, not adjudicated). 1 = a work zone is visible: temporary traffic control devices (cones, drums, barricades, vertical panels, tubular markers, arrow/message boards, orange work-zone signs) or active road work (workers/work vehicles) in or directly beside the roadway. 0 = none visible. null = ambiguous/distant/transition, excluded from scoring.",
+ "clips": {
+  "c01": {
+   "file": "seattle_058413b03fa54cf9b28ddc89dda3bca5_000000_15240_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     2,
+     null
+    ],
+    [
+     2,
+     5,
+     0
+    ],
+    [
+     5,
+     6,
+     null
+    ],
+    [
+     6,
+     19,
+     1
+    ],
+    [
+     19,
+     20,
+     null
+    ],
+    [
+     20,
+     30,
+     0
+    ]
+   ],
+   "per_second": [
+    null,
+    null,
+    0,
+    0,
+    0,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": "",
+   "gps": null
+  },
+  "c02": {
+   "file": "seattle_83d7f710e54b48f5a7730576be90ddfc_000000_22440_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     4,
+     0
+    ],
+    [
+     4,
+     8,
+     null
+    ],
+    [
+     8,
+     30,
+     1
+    ]
+   ],
+   "per_second": [
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "note": "",
+   "gps": null
+  },
+  "c03": {
+   "file": "seattle_04cdadc91fc343c99670be0478aedff9_000002_00540_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     12,
+     null
+    ],
+    [
+     12,
+     20,
+     1
+    ],
+    [
+     20,
+     30,
+     null
+    ]
+   ],
+   "per_second": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "note": "urban downtown; orange curbside objects 0-11 s and blue water-filled barriers 20-29 s are ambiguous -> not scored",
+   "gps": null
+  },
+  "c04": {
+   "file": "seattle_0cd5195bd3784d9eada8e8bbcccfef1f_000003_04710_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     10,
+     null
+    ],
+    [
+     10,
+     25,
+     1
+    ],
+    [
+     25,
+     30,
+     0
+    ]
+   ],
+   "per_second": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": "distant orange barricades 0-9 s are ambiguous -> not scored",
+   "gps": null
+  },
+  "c05": {
+   "file": "seattle_058413b03fa54cf9b28ddc89dda3bca5_000001_22680_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     30,
+     null
+    ]
+   ],
+   "per_second": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "note": "building construction site beside an intersection, no roadway TTC -> entirely not scored (kept for realism)",
+   "gps": null
+  },
+  "c06": {
+   "file": "detroit_7a11448543cf4402b26aa5f26a4f9d4f_000000_12450_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     13,
+     0
+    ],
+    [
+     13,
+     18,
+     null
+    ],
+    [
+     18,
+     30,
+     0
+    ]
+   ],
+   "per_second": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": "hard negatives: permanent yellow school/pedestrian signs",
+   "gps": [
+    42.34952609,
+    -83.06664424
+   ]
+  },
+  "c07": {
+   "file": "san_antonio_9041cab3a3ab48ba95add653348133a2_000000_17550_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     14,
+     0
+    ],
+    [
+     14,
+     15,
+     null
+    ],
+    [
+     15,
+     24,
+     1
+    ],
+    [
+     24,
+     26,
+     null
+    ],
+    [
+     26,
+     29,
+     1
+    ],
+    [
+     29,
+     30,
+     null
+    ]
+   ],
+   "per_second": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    null,
+    null,
+    1,
+    1,
+    1,
+    null
+   ],
+   "note": "",
+   "gps": [
+    29.43295728,
+    -98.49051927
+   ]
+  },
+  "c08": {
+   "file": "denver_62204cd5e7df48f8bc4e3934a307798f_000001_15750_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     12,
+     0
+    ],
+    [
+     12,
+     13,
+     null
+    ],
+    [
+     13,
+     16,
+     1
+    ],
+    [
+     16,
+     17,
+     null
+    ],
+    [
+     17,
+     30,
+     0
+    ]
+   ],
+   "per_second": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    1,
+    1,
+    1,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": "",
+   "gps": [
+    39.73219743,
+    -104.98360204
+   ]
+  },
+  "c09": {
+   "file": "charlotte_3370cc7f0f62466d99816b85bf3e6eeb_000000_13950_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     6,
+     null
+    ],
+    [
+     6,
+     23,
+     1
+    ],
+    [
+     23,
+     24,
+     null
+    ],
+    [
+     24,
+     30,
+     0
+    ]
+   ],
+   "per_second": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": "",
+   "gps": [
+    35.21808104,
+    -80.85875915
+   ]
+  },
+  "c10": {
+   "file": "jacksonville_9403da8d296348718ea13e4afa5af876_000000_02940_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     11,
+     0
+    ],
+    [
+     11,
+     14,
+     null
+    ],
+    [
+     14,
+     22,
+     1
+    ],
+    [
+     22,
+     24,
+     null
+    ],
+    [
+     24,
+     30,
+     0
+    ]
+   ],
+   "per_second": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    null,
+    null,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "note": "",
+   "gps": [
+    30.33619983,
+    -81.64256591
+   ]
+  },
+  "c11": {
+   "file": "phoenix_109fe9f5384f46189a7beb50f4133a9c_000001_03960_snippet.mp4",
+   "source": "CMU ROADWork videos_compressed (ODC-By 1.0)",
+   "spans": [
+    [
+     0,
+     8,
+     0
+    ],
+    [
+     8,
+     10,
+     null
+    ],
+    [
+     10,
+     30,
+     1
+    ]
+   ],
+   "per_second": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    null,
+    null,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "note": "",
+   "gps": [
+    33.45532948,
+    -112.07380557
+   ]
+  }
+ }
+}

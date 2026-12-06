@@ -1,0 +1,35 @@
+Cam2WZDx
+University of South Florida transportation research prototype
+(FHWA Great American Digital Corridor).
+
+This repository is licensed under the Apache License, Version 2.0.
+See the LICENSE file.
+
+Third-party materials
+---------------------
+
+CMU ROADWork dataset (Ghosh et al., ICCV 2025)
+  Open Data Commons Attribution License (ODC-By) 1.0.
+  The clips are not in this repository. python/footage/prepare_footage.py
+  downloads the evaluation snippets.
+  doi:10.1184/R1/26093197
+  https://github.com/anuragxel/roadwork-dataset
+
+Ultralytics YOLO
+  GNU Affero General Public License v3.0.
+  Optional server-side detector only (python/requirements-ml.txt).
+  It is not imported by the default heuristic backend and it is not
+  bundled in the Android app.
+  https://github.com/ultralytics/ultralytics
+
+WZDx specification
+  U.S. Department of Transportation, ITS Joint Program Office.
+  https://github.com/usdot-jpo-ode/wzdx
+
+FDOT WZDx feed
+  https://api.depot.fdot.gov/wzdx-latest
+  A third-party data source. This project does not write to it.
+
+Novatek / Viofo command behavior
+  The fake dashcam follows public reverse-engineering notes.
+  What is sourced and what is guessed is listed in python/sim/SOURCES.md.
