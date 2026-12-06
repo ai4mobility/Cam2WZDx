@@ -19,6 +19,14 @@ Footage: CMU ROADWork dashcam clips (ODC-By 1.0) listed in footage/playlist.json
 Test instrumentation (not a real-dashcam behaviour, on by default, --no-tag to disable): each JPEG
 carries a COM segment "SIMTAG clip=c03 t=12.47 frame=1234" so the scorer can join frames to ground truth.
 
+Other dashcam families (--family), so the app's auto-detect can be tested without hardware:
+  novatek       (default) command API + MJPEG live view, as described above
+  novatek-rtsp  command API, but cmd 2019 points to an RTSP (H.264) live view and there is no MJPEG
+  blackvue      /Config/version.bin and /blackvue_live.cgi on the command port (stream format is a guess)
+  mjpeg-only    MJPEG live view and nothing else
+  rtsp-only     RTSP live view and nothing else
+  closed        a web server that answers 404 to everything (a dashcam with no usable interface)
+
 Usage:  python simulator/dashcam_sim.py --cmd-port 80 --stream-port 8192
         (on macOS 10.14+ a normal user may bind port 80; otherwise use --cmd-port 8080)
 """
@@ -32,8 +40,10 @@ import numpy as np
 
 try:
     from synthetic import render_scene
+    from rtsp import H264File, RtspServer
 except ImportError:  # loaded as the sim package rather than a script
     from sim.synthetic import render_scene
+    from sim.rtsp import H264File, RtspServer
 
 KIT = Path(__file__).resolve().parent.parent
 BOUNDARY = "arflebarfle"
@@ -246,6 +256,23 @@ async def handle_cmd(cam: Cam, r, w):
         await asyncio.sleep(random.uniform(*cam.a.cmd_delay_ms) / 1000.0)
         u = urllib.parse.urlsplit(target)
         q = dict(urllib.parse.parse_qsl(u.query, keep_blank_values=True))
+        family = cam.a.family
+        if family == "closed":
+            await http_reply(w, 404, "text/html", b"<html><body>404</body></html>")
+            return
+        if family == "blackvue":
+            path = urllib.parse.unquote(u.path)
+            cam.stats[f"blackvue_{path}"] += 1
+            if path == "/Config/version.bin":
+                await http_reply(w, 200, "text/plain", f"model={cam.a.fw}\nversion=1.000\nlanguage=English\n".encode())
+            elif path == "/blackvue_vod.cgi":
+                rows = "".join(f"n:/Record/{f['name']},s:1000000\r\n" for f in cam.files)
+                await http_reply(w, 200, "text/plain", ("v:1.00\r\n" + rows).encode())
+            elif path == "/blackvue_live.cgi":
+                await stream_mjpeg(cam, w, peer)
+            else:
+                await http_reply(w, 404, "text/html", b"<html><body>404</body></html>")
+            return
         if q.get("custom") == "1" and "cmd" in q:
             body = await novatek(cam, int(q["cmd"]), q.get("par"), q.get("str"), headers)
             cam.stats[f"cmd_{q['cmd']}"] += 1
@@ -311,6 +338,8 @@ async def novatek(cam: Cam, cmd, par, s, headers):
         return xml_fn(cmd, 0)
     if cmd == 2019:
         host = headers.get("host", "192.168.1.254").split(":")[0]
+        if cam.a.family == "novatek-rtsp":
+            return xml_fn(cmd, 0, MovieLiveViewLink=f"rtsp://{host}:{cam.a.rtsp_port}/xxx.mov")
         return xml_fn(cmd, 0, MovieLiveViewLink=f"http://{host}:{cam.a.stream_port}")
     if cmd == 3015:
         rows = "".join(
@@ -377,6 +406,11 @@ async def handle_stream(cam: Cam, r, w):
     if not method:
         w.close()
         return
+    await stream_mjpeg(cam, w, peer)
+
+
+async def stream_mjpeg(cam: Cam, w, peer):
+    """Send the MJPEG live view on an HTTP connection whose request was already read."""
     if cam.mode == 2 or not cam.liveview:
         cam.stats["stream_refused_mode"] += 1
         await http_reply(w, 503, "text/plain", b"live view not running\n")
@@ -441,17 +475,33 @@ async def main_async(a):
     src = FrameSource(a)
     src.start()
     cam = Cam(a, src)
-    s1 = await asyncio.start_server(lambda r, w: handle_cmd(cam, r, w), a.host, a.cmd_port)
-    s2 = await asyncio.start_server(lambda r, w: handle_stream(cam, r, w), a.host, a.stream_port)
-    print(f"Dashcam simulator '{a.fw}' up.  Commands: http://<this-mac>:{a.cmd_port}/?custom=1&cmd=3016   "
-          f"Live view: http://<this-mac>:{a.stream_port}/")
+    servers = []
+    fam = a.family
+    print(f"Dashcam simulator '{a.fw}' up as family '{fam}'.")
+    if fam in ("novatek", "novatek-rtsp", "blackvue", "closed"):
+        servers.append(await asyncio.start_server(lambda r, w: handle_cmd(cam, r, w), a.host, a.cmd_port))
+        hint = {"blackvue": "/Config/version.bin", "closed": "/ (always 404)"}.get(fam, "/?custom=1&cmd=3016")
+        print(f"  Commands:  http://<this-mac>:{a.cmd_port}{hint}")
+    if fam in ("novatek", "mjpeg-only"):
+        servers.append(await asyncio.start_server(lambda r, w: handle_stream(cam, r, w), a.host, a.stream_port))
+        print(f"  Live view: http://<this-mac>:{a.stream_port}/  (MJPEG)")
+    if fam == "blackvue":
+        print(f"  Live view: http://<this-mac>:{a.cmd_port}/blackvue_live.cgi?direction=F  (MJPEG)")
+    if fam in ("novatek-rtsp", "rtsp-only"):
+        rtsp = RtspServer(H264File(a.h264, fps=a.fps), verbose=a.verbose)
+        cam.rtsp = rtsp
+        servers.append(await asyncio.start_server(rtsp.handle, a.host, a.rtsp_port))
+        print(f"  Live view: rtsp://<this-mac>:{a.rtsp_port}/live  (H.264 from {a.h264})")
     print(f"Playlist: {len(src.clips)} clips from {a.playlist}  (loop={a.loop})")
-    async with s1, s2:
+    try:
         while True:
             await asyncio.sleep(1)
             if src.done and cam.stream_writer is None:
                 print("playlist finished; stats:", dict(cam.stats))
                 return
+    finally:
+        for s in servers:
+            s.close()
 
 
 def parse_args(argv=None):
@@ -460,6 +510,13 @@ def parse_args(argv=None):
     p.add_argument("--cmd-port", type=int, default=8080,
                    help="Novatek command port. A real Viofo uses 80; 8080 needs no extra privilege on a laptop")
     p.add_argument("--stream-port", type=int, default=8192)
+    p.add_argument("--family", default="novatek",
+                   choices=["novatek", "novatek-rtsp", "blackvue", "mjpeg-only", "rtsp-only", "closed"],
+                   help="which kind of dashcam to imitate (see the list at the top of this file)")
+    p.add_argument("--rtsp-port", type=int, default=8554,
+                   help="RTSP live-view port. A real dashcam uses 554; 8554 needs no extra privilege")
+    p.add_argument("--h264", default=str(KIT / "sim" / "data" / "cones.h264"),
+                   help="H.264 file the RTSP live view plays (make one with python/sim/make_h264.py)")
     p.add_argument("--playlist", default=str(KIT / "footage" / "playlist.json"))
     p.add_argument("--start-clip", default=None, help="e.g. c07")
     p.add_argument("--scene", default=None, choices=["cones", "cones-only", "empty", "file"],

@@ -42,6 +42,19 @@ class DashcamWifiBridge {
     throw StateError('Dashcam Wi-Fi proxy did not start');
   }
 
+  /// The Wi-Fi gateway address (a dashcam is its own gateway), or null when
+  /// it is not known: not Android, no Wi-Fi, or a test.
+  static Future<String?> gateway() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      final res = await _channel.invokeMapMethod<String, dynamic>('status');
+      final g = res?['gateway'];
+      return g is String && g.isNotEmpty ? g : null;
+    } on Object {
+      return null;
+    }
+  }
+
   static Future<void> stop() async {
     try {
       await _channel.invokeMethod<void>('stop');

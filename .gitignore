@@ -17,6 +17,9 @@ app/.flutter-plugins-dependencies
 app/build/
 app/.idea/
 app/android/.gradle/
+app/android/.kotlin/
+app/android/build/
+app/dashcam-test-report.json
 app/android/local.properties
 app/android/captures/
 app/android/app/debug/

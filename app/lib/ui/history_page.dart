@@ -31,6 +31,7 @@ class HistoryPage extends StatelessWidget {
                       if (r.workerPresent == true) 'worker seen',
                       if (r.evidence.isNotEmpty) r.evidence,
                       if (r.detail.isNotEmpty) r.detail,
+                      if (r.source != null) 'via ${r.source}',
                     ].whereType<String>().join(' · '),
                   ),
                   isThreeLine: true,

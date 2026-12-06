@@ -43,6 +43,32 @@ double distanceToSegmentMeters(LatLng p, LatLng a, LatLng b) {
   return math.sqrt(cx * cx + cy * cy);
 }
 
+/// Compass bearing from [a] to [b] in degrees, 0 = north, 90 = east.
+double bearingDeg(LatLng a, LatLng b) {
+  final p1 = a.lat * math.pi / 180;
+  final p2 = b.lat * math.pi / 180;
+  final dl = (b.lon - a.lon) * math.pi / 180;
+  final y = math.sin(dl) * math.cos(p2);
+  final x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl);
+  return (math.atan2(y, x) * 180 / math.pi + 360) % 360;
+}
+
+/// Smallest angle between two bearings, 0 to 180 degrees.
+double bearingDiff(double a, double b) {
+  final d = (a - b).abs() % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/// The way traffic moves through a work zone, and how far off a vehicle's
+/// course may be and still count as "the same direction".
+class ExpectedCourse {
+  const ExpectedCourse(this.bearing, this.toleranceDeg);
+  final double bearing;
+  final double toleranceDeg;
+
+  bool allows(double courseDeg) => bearingDiff(bearing, courseDeg) <= toleranceDeg;
+}
+
 enum GeomKind { line, points, polygon }
 
 class WorkZone {
@@ -88,6 +114,42 @@ class WorkZone {
 
   bool containsPoint(LatLng p) => kind == GeomKind.polygon && _insidePolygon(p);
 
+  /// Which way traffic in this work zone is heading near [p], or null when
+  /// the record does not say. WZDx lists a road event's coordinates in the
+  /// direction of travel, so a line (or a begin/end point pair) gives the
+  /// bearing directly. Otherwise the record's direction word is used
+  /// ("northbound"), with a wider tolerance because roads curve.
+  ExpectedCourse? expectedCourse(LatLng p) {
+    if (kind == GeomKind.line) {
+      double? best;
+      double? bearing;
+      for (final part in parts) {
+        for (var i = 1; i < part.length; i++) {
+          if (haversineMeters(part[i - 1], part[i]) < 1) continue;
+          final d = distanceToSegmentMeters(p, part[i - 1], part[i]);
+          if (best == null || d < best) {
+            best = d;
+            bearing = bearingDeg(part[i - 1], part[i]);
+          }
+        }
+      }
+      if (bearing != null) return ExpectedCourse(bearing, 60);
+    }
+    if (kind == GeomKind.points && parts.isNotEmpty && parts.first.length >= 2) {
+      final a = parts.first.first;
+      final b = parts.first.last;
+      if (haversineMeters(a, b) >= 30) return ExpectedCourse(bearingDeg(a, b), 60);
+    }
+    final cardinal = switch (direction.toLowerCase()) {
+      'northbound' => 0.0,
+      'eastbound' => 90.0,
+      'southbound' => 180.0,
+      'westbound' => 270.0,
+      _ => null,
+    };
+    return cardinal == null ? null : ExpectedCourse(cardinal, 80);
+  }
+
   bool _insidePolygon(LatLng p) {
     for (final ring in parts) {
       if (_pointInRing(p, ring)) return true;
@@ -116,8 +178,11 @@ class GeofenceUpdate {
     required this.inside,
     required this.nearest,
     required this.distanceM,
+    this.opposite = const [],
   });
 
+  /// Work zones within range that serve the other direction of travel.
+  final List<WorkZone> opposite;
   final List<WorkZone> entered;
   final bool inside;
   final WorkZone? nearest;
@@ -127,15 +192,22 @@ class GeofenceUpdate {
 /// Enter at [radiusM]. Leave only after the distance grows past radius * [exitFactor],
 /// so a fix that jitters on the boundary does not capture twice.
 class GeofenceTracker {
-  GeofenceTracker(this.zones, {required this.radiusM, this.exitFactor = 1.5});
+  GeofenceTracker(this.zones, {required this.radiusM, this.exitFactor = 1.5, this.directionCheck = true});
 
   final List<WorkZone> zones;
   final double radiusM;
   final double exitFactor;
+
+  /// When on, a zone is entered only if the vehicle is heading the way the
+  /// zone's traffic flows, so work on the other side of the road is ignored.
+  final bool directionCheck;
   final Set<String> _inside = {};
 
-  GeofenceUpdate update(LatLng p) {
+  /// [courseDeg] is the vehicle's direction of travel, or null if not known
+  /// yet (then direction is not checked).
+  GeofenceUpdate update(LatLng p, {double? courseDeg}) {
     final entered = <WorkZone>[];
+    final opposite = <WorkZone>[];
     WorkZone? nearest;
     double? nearestD;
     var any = false;
@@ -155,6 +227,12 @@ class GeofenceTracker {
         now = d <= radiusM;
       }
       if (now && !was) {
+        final expected = directionCheck && courseDeg != null ? zone.expectedCourse(p) : null;
+        if (expected != null && !expected.allows(courseDeg!)) {
+          // Checked again on the next fix, in case the vehicle turns onto it.
+          opposite.add(zone);
+          continue;
+        }
         _inside.add(zone.id);
         entered.add(zone);
       } else if (!now && was) {
@@ -162,6 +240,12 @@ class GeofenceTracker {
       }
       if (now) any = true;
     }
-    return GeofenceUpdate(entered: entered, inside: any, nearest: nearest, distanceM: nearestD);
+    return GeofenceUpdate(
+      entered: entered,
+      inside: any,
+      nearest: nearest,
+      distanceM: nearestD,
+      opposite: opposite,
+    );
   }
 }

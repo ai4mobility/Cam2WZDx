@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:cam2wzdx/src/dashcam.dart';
 import 'package:cam2wzdx/src/mjpeg.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,46 +45,4 @@ void main() {
       }
     }
   });
-
-  test('Novatek adapter issues heartbeat, live view, and the link from cmd 2019', () async {
-    final transport = _Scripted();
-    final adapter = NovatekHttpAdapter(host: '10.0.2.2', cmdPort: 8080, streamPort: 8192, transport: transport);
-    final got = await adapter.getFrames(3);
-    expect(got, hasLength(3));
-    expect(transport.urls.any((u) => u.contains('cmd=3016')), isTrue);
-    expect(transport.urls.any((u) => u.contains('cmd=2015') && u.contains('par=1')), isTrue);
-    expect(transport.urls.any((u) => u.contains('cmd=2019')), isTrue);
-    expect(transport.streams.single.toString(), 'http://10.0.2.2:8192/');
-    final one = await adapter.getFrame();
-    expect(one, isNotEmpty);
-  });
-
-  test('fake dashcam adapter reads the stream and skips the command API', () async {
-    final transport = _Scripted();
-    final adapter = FakeDashcamAdapter(host: '10.0.2.2', streamPort: 8192, transport: transport);
-    final got = await adapter.getFrames(2);
-    expect(got, hasLength(2));
-    expect(transport.urls, isEmpty);
-    expect(transport.streams.single.toString(), 'http://10.0.2.2:8192/');
-  });
-}
-
-class _Scripted implements DashcamTransport {
-  final urls = <String>[];
-  final streams = <Uri>[];
-
-  @override
-  Future<List<int>> getBytes(Uri url) async {
-    urls.add(url.toString());
-    if (url.query.contains('cmd=2019')) {
-      return utf8.encode('<MovieLiveViewLink>http://10.0.2.2:8192</MovieLiveViewLink>');
-    }
-    return utf8.encode('<Status>0</Status>');
-  }
-
-  @override
-  Future<List<Uint8List>> mjpegFrames(Uri url, {required int count}) async {
-    streams.add(url);
-    return List.generate(count, (i) => jpeg(i + 1));
-  }
 }

@@ -1,5 +1,6 @@
 """Checker HTTP: voting, batch verify, and a published feed entry. Detector is stubbed."""
 import base64
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -121,12 +122,47 @@ def test_verify_publishes_feed_entry(client):
     assert len(active["features"]) == 1
     hist = client.get("/api/verifications").json()
     assert hist[0]["status"] == "ACTIVE"
-    # A second batch for another device does not remove the first feature.
+    # A second pass (new random id) for the same work zone updates its record.
     body["device_id"] = "emu-2"
     body["frames_b64"] = [base64.b64encode(jpg(0)).decode() for _ in range(5)]
     res2 = client.post("/verify", json=body)
     assert res2.json()["status"] == "INACTIVE"
+    feed2 = client.get("/feed/wzdx").json()
+    assert len(feed2["features"]) == 1
+    custom2 = feed2["features"][0]["properties"]["cam2wzdx_verification"]
+    assert custom2["status"] == "INACTIVE"
+    assert custom2["pass_count"] == 2
+    assert "emu-1" not in str(feed2) and "emu-2" not in str(feed2)
+    # A pass somewhere else is a separate record.
+    body["source_event_id"] = "another-zone"
+    client.post("/verify", json=body)
     assert len(client.get("/feed/wzdx").json()["features"]) == 2
+
+
+def test_verify_accepts_an_h264_clip_from_an_rtsp_dashcam(client):
+    clip = (Path(__file__).resolve().parent.parent / "sim" / "data" / "cones.h264").read_bytes()
+    body = {
+        "device_id": "pass-rtsp",
+        "lat": 28.062,
+        "lon": -82.4139,
+        "source_event_id": "sample-usf-wz-001",
+        "frame_source": "novatek/rtsp",
+        "clip_b64": base64.b64encode(clip).decode(),
+        "clip_codec": "h264",
+        "clip_frames": 8,
+    }
+    res = client.post("/verify", json=body)
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["frame_count"] == 8
+    assert data["frame_source"] == "novatek/rtsp"
+    assert data["status"] in ("ACTIVE", "INACTIVE", "UNCERTAIN")
+    feature = client.get("/feed/wzdx").json()["features"][0]
+    assert feature["properties"]["cam2wzdx_verification"]["frame_source"] == "novatek/rtsp"
+    bad = dict(body, clip_b64=base64.b64encode(b"not video").decode())
+    assert client.post("/verify", json=bad).status_code == 415
+    hevc = dict(body, clip_codec="h265")
+    assert client.post("/verify", json=hevc).status_code == 415
 
 
 def test_verify_rejects_empty(client):

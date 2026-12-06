@@ -16,6 +16,7 @@ class CaptureRecord {
     this.evidence = '',
     this.crossCheck,
     this.thumbs = const [],
+    this.source,
   });
 
   final DateTime time;
@@ -30,6 +31,9 @@ class CaptureRecord {
   final String? crossCheck;
   final List<Uint8List> thumbs;
 
+  /// How the pictures were obtained, for example `novatek/mjpeg` or `phone-camera`.
+  final String? source;
+
   Map<String, dynamic> toJson() => {
         'time': time.toUtc().toIso8601String(),
         'status': status,
@@ -41,6 +45,7 @@ class CaptureRecord {
         'verificationId': verificationId,
         'evidence': evidence,
         'crossCheck': crossCheck,
+        'source': source,
       };
 
   static CaptureRecord fromJson(Map<String, dynamic> json) {
@@ -55,6 +60,7 @@ class CaptureRecord {
       verificationId: json['verificationId']?.toString(),
       evidence: (json['evidence'] ?? '').toString(),
       crossCheck: json['crossCheck']?.toString(),
+      source: json['source']?.toString(),
     );
   }
 }

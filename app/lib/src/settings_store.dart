@@ -2,6 +2,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'settings.dart';
 
+/// Settings saved by the first prototype named an adapter, not a profile.
+String _fromOldAdapter(String? adapter) => switch (adapter) {
+      'novatek' => 'novatek',
+      'fake' => 'generic-mjpeg',
+      _ => 'auto',
+    };
+
 class SettingsStore {
   static Future<AppSettings> load() async {
     final p = await SharedPreferences.getInstance();
@@ -18,8 +25,10 @@ class SettingsStore {
       feedUrl: p.getString('c2w.feedUrl') ?? AppSettings.defaultFeedUrl,
       sampleFeedOnly: p.getBool('c2w.sampleFeedOnly') ?? true,
       geofenceRadiusM: p.getDouble('c2w.radius') ?? 120,
-      deviceId: p.getString('c2w.deviceId') ?? 'cam2wzdx-phone',
-      adapter: p.getString('c2w.adapter') ?? 'novatek',
+      profile: p.getString('c2w.profile') ?? _fromOldAdapter(p.getString('c2w.adapter')),
+      rtspPort: p.getInt('c2w.rtspPort') ?? AppSettings.defaultRtspPort,
+      phoneCameraFallback: p.getBool('c2w.phoneCamera') ?? false,
+      directionCheck: p.getBool('c2w.directionCheck') ?? true,
       routeFormat: p.getString('c2w.routeFormat') ?? 'geojson',
     );
   }
@@ -38,8 +47,13 @@ class SettingsStore {
     await p.setString('c2w.feedUrl', s.feedUrl);
     await p.setBool('c2w.sampleFeedOnly', s.sampleFeedOnly);
     await p.setDouble('c2w.radius', s.geofenceRadiusM);
-    await p.setString('c2w.deviceId', s.deviceId);
-    await p.setString('c2w.adapter', s.adapter);
+    await p.setString('c2w.profile', s.profile);
+    await p.setInt('c2w.rtspPort', s.rtspPort);
+    await p.setBool('c2w.phoneCamera', s.phoneCameraFallback);
+    await p.setBool('c2w.directionCheck', s.directionCheck);
+    // The fixed device id is no longer used; each pass gets a random id.
+    await p.remove('c2w.deviceId');
+    await p.remove('c2w.adapter');
     await p.setString('c2w.routeFormat', s.routeFormat);
   }
 }

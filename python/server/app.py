@@ -4,8 +4,10 @@ POST /frames     one JPEG (raw body or multipart field `file`). Headers:
                  X-Device-Id, X-Timestamp, X-Source, X-Seq, X-Lat, X-Lon, X-Brief.
                  A GPS fix (headers or a recent POST /gps) publishes into the
                  verification feed.
-POST /verify     JSON batch: device_id, lat, lon, frames_b64, optional
-                 source_event_id, road_names, direction, reset_vote.
+POST /verify     JSON batch: device_id (a random per-pass id), lat, lon, and either
+                 frames_b64 (JPEGs) or clip_b64 (a short H.264 clip from an RTSP
+                 dashcam); optional source_event_id, road_names, direction,
+                 reset_vote, frame_source.
                  Runs the vote across the batch and publishes one feed feature.
 POST /gps        {device_id, lat, lon, ts} kept so a phone can send a fix separately.
 GET  /feed/wzdx  WZDx v4.2 GeoJSON verification feed (also /wzdx/verification).
@@ -191,6 +193,15 @@ class VerifyIn(BaseModel):
     observed_at: str | None = None
     reset_vote: bool = True
     frames_b64: list[str] = Field(default_factory=list)
+    # A random id for this one pass. The app sends the same value as device_id.
+    pass_id: str | None = None
+    # How the pictures were obtained, e.g. "novatek/mjpeg" or "phone-camera".
+    frame_source: str | None = None
+    # RTSP dashcams: a short H.264 clip (Annex B) instead of JPEG frames. The
+    # phone cannot decode it, so the checker does and samples clip_frames pictures.
+    clip_b64: str | None = None
+    clip_codec: str | None = None
+    clip_frames: int = 10
 
 
 @app.post("/gps", dependencies=[Depends(require_key)])
@@ -408,6 +419,50 @@ def _decode_frames(blobs: list[str]) -> list[bytes]:
     return out
 
 
+MAX_CLIP_BYTES = 3_000_000
+
+
+def _decode_clip(clip_b64: str, codec: str | None, want: int) -> list[bytes]:
+    """Decode a short H.264 clip and return up to `want` evenly spaced JPEG frames."""
+    if (codec or "h264").lower() not in ("h264", "avc"):
+        raise HTTPException(415, f"clip codec {codec!r} is not supported; send h264")
+    try:
+        raw = base64.b64decode(clip_b64, validate=False)
+    except Exception as exc:
+        raise HTTPException(400, "clip is not base64") from exc
+    if not raw:
+        raise HTTPException(400, "clip is empty")
+    if len(raw) > MAX_CLIP_BYTES:
+        raise HTTPException(413, "clip too large")
+    want = max(1, min(int(want or 10), 20))
+    import tempfile
+
+    frames = []
+    with tempfile.NamedTemporaryFile(suffix=".h264") as tmp:
+        tmp.write(raw)
+        tmp.flush()
+        cap = cv2.VideoCapture(tmp.name)
+        try:
+            while len(frames) < 150:
+                ok, bgr = cap.read()
+                if not ok:
+                    break
+                frames.append(bgr)
+        finally:
+            cap.release()
+    if not frames:
+        raise HTTPException(415, "clip has no decodable H.264 pictures")
+    if len(frames) > want:
+        step = (len(frames) - 1) / (want - 1) if want > 1 else 0
+        frames = [frames[round(i * step)] for i in range(want)]
+    out = []
+    for bgr in frames:
+        ok, jpg = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        if ok:
+            out.append(jpg.tobytes())
+    return out
+
+
 def verify_batch(payload: dict) -> dict:
     raws = payload["raws"]
     device_id = payload["device_id"]
@@ -457,7 +512,8 @@ def verify_batch(payload: dict) -> dict:
     source_id = payload.get("source_event_id") or nearest_id
     feature = _publish(
         {
-            "device_id": device_id,
+            "pass_id": payload.get("pass_id") or device_id,
+            "frame_source": payload.get("frame_source"),
             "lat": fix["lat"],
             "lon": fix["lon"],
             "status": status,
@@ -490,6 +546,8 @@ def verify_batch(payload: dict) -> dict:
         "evidence": evidence_top,
         "evidence_score": round(evidence, 3),
         "frames": per,
+        "frame_count": len(raws),
+        "frame_source": payload.get("frame_source"),
         "backend": state["detector"].backend,
         "weights_source": state["detector"].weights_source,
         "gps": fix,
@@ -505,8 +563,11 @@ def verify_batch(payload: dict) -> dict:
 
 @app.post("/verify", dependencies=[Depends(require_key)])
 async def verify(body: VerifyIn):
-    raws = _decode_frames(body.frames_b64)
-    payload = body.model_dump()
+    if body.frames_b64 or not body.clip_b64:
+        raws = _decode_frames(body.frames_b64)
+    else:
+        raws = _decode_clip(body.clip_b64, body.clip_codec, body.clip_frames)
+    payload = body.model_dump(exclude={"frames_b64", "clip_b64"})
     payload["raws"] = raws
     import asyncio
 

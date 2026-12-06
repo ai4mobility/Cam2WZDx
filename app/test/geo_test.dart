@@ -115,4 +115,71 @@ void main() {
     expect(zones[1].kind, GeomKind.points);
     expect(zones[2].containsPoint(const LatLng(0.5, 0.5)), isTrue);
   });
+
+  group('direction of travel', () {
+    WorkZone zone(GeomKind kind, List<LatLng> pts, String direction) => WorkZone(
+          id: 'z',
+          name: 'z',
+          direction: direction,
+          description: '',
+          kind: kind,
+          parts: [pts],
+        );
+
+    test('bearings', () {
+      expect(bearingDeg(const LatLng(28, -82), const LatLng(28.01, -82)), closeTo(0, 0.01));
+      expect(bearingDeg(const LatLng(28, -82), const LatLng(28, -81.99)), closeTo(90, 0.01));
+      expect(bearingDeg(const LatLng(28, -82), const LatLng(27.99, -82)), closeTo(180, 0.01));
+      expect(bearingDiff(350, 10), 20);
+      expect(bearingDiff(10, 350), 20);
+      expect(bearingDiff(0, 180), 180);
+    });
+
+    test('a line gives the bearing of its nearest segment, in coordinate order', () {
+      // North for 400 m, then a turn to the east.
+      final z = zone(GeomKind.line,
+          const [LatLng(28.060, -82.414), LatLng(28.064, -82.414), LatLng(28.064, -82.410)], 'unknown');
+      expect(z.expectedCourse(const LatLng(28.061, -82.4141))!.bearing, closeTo(0, 0.5));
+      expect(z.expectedCourse(const LatLng(28.0641, -82.412))!.bearing, closeTo(90, 0.5));
+      expect(z.expectedCourse(const LatLng(28.061, -82.414))!.allows(40), isTrue);
+      expect(z.expectedCourse(const LatLng(28.061, -82.414))!.allows(180), isFalse);
+    });
+
+    test('a single point falls back to the direction word, with a wider tolerance', () {
+      final z = zone(GeomKind.points, const [LatLng(28.06, -82.414)], 'Southbound');
+      final c = z.expectedCourse(const LatLng(28.06, -82.414))!;
+      expect(c.bearing, 180);
+      expect(c.allows(110), isTrue);
+      expect(c.allows(90), isFalse);
+      expect(zone(GeomKind.points, const [LatLng(28.06, -82.414)], 'unknown').expectedCourse(const LatLng(28.06, -82.414)), isNull);
+    });
+
+    test('a begin and end point pair gives the bearing between them', () {
+      final z = zone(GeomKind.points, const [LatLng(28.06, -82.414), LatLng(28.06, -82.410)], 'unknown');
+      expect(z.expectedCourse(const LatLng(28.06, -82.412))!.bearing, closeTo(90, 0.5));
+    });
+
+    test('the tracker ignores a zone for the other direction until the course matches', () {
+      final z = zone(GeomKind.line, const [LatLng(28.060, -82.414), LatLng(28.064, -82.414)], 'northbound');
+      final tracker = GeofenceTracker([z], radiusM: 120);
+      final south = tracker.update(const LatLng(28.062, -82.414), courseDeg: 180);
+      expect(south.entered, isEmpty);
+      expect(south.opposite, [z]);
+      expect(south.inside, isFalse);
+      // A U-turn inside the radius: now heading north, so it counts.
+      final north = tracker.update(const LatLng(28.0621, -82.414), courseDeg: 2);
+      expect(north.entered, [z]);
+      // Unknown course (first fix) or unknown zone direction: not blocked.
+      expect(GeofenceTracker([z], radiusM: 120).update(const LatLng(28.062, -82.414)).entered, [z]);
+      final vague = zone(GeomKind.points, const [LatLng(28.062, -82.414)], 'unknown');
+      expect(GeofenceTracker([vague], radiusM: 120).update(const LatLng(28.062, -82.414), courseDeg: 180).entered, [vague]);
+      // Check turned off.
+      expect(
+        GeofenceTracker([z], radiusM: 120, directionCheck: false)
+            .update(const LatLng(28.062, -82.414), courseDeg: 180)
+            .entered,
+        [z],
+      );
+    });
+  });
 }

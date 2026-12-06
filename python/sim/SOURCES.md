@@ -49,3 +49,24 @@ dashcamtalk.com/forum/threads/is-it-possible-to-higher-the-live-stream-resolutio
 dashcamtalk.com/forum/threads/viofo-mt1-cannot-activate-rtsp.47487 · github.com/muddyland/dashy · github.com/RobXYZ/viofosync ·
 github.com/nutsey/novatek-web-api-commands · github.com/rgov/novatek-api · github.com/AdamLaurie/sjcam ·
 reddit.com/r/VIOFO/comments/1kdcjsf
+
+## Other dashcam families (`--family`)
+
+These exist so the app's auto-detect and fallback order can be tested on a
+laptop. They are thinner than the Novatek model above.
+
+| Family | What it serves | Source | Confidence |
+|---|---|---|---|
+| `novatek-rtsp` | Command API; cmd 2019 returns `rtsp://…/xxx.mov`; no MJPEG port | Newer Novatek firmware gives live view over RTSP (DashCamTalk threads on Novatek Wi-Fi) | The RTSP path name is from community notes; not checked on a camera |
+| `blackvue` | `/Config/version.bin`, `/blackvue_vod.cgi`, `/blackvue_live.cgi?direction=F` on one port | https://github.com/johnhamelink/blackvue/wiki (address 10.99.77.1, port 80) | Endpoints as listed there. The live stream is served as MJPEG here, which is a guess: the wiki does not give the format |
+| `mjpeg-only` | The MJPEG live view and no command API | Generic | n/a |
+| `rtsp-only` | RTSP on `/live`, `/xxx.mov` and `/` | Generic. Ambarella-based cameras use `rtsp://<ip>:554/live` (DashCamTalk, Thinkware F800 thread) | n/a |
+| `closed` | A web server that answers 404 to everything | Stands in for brands with no local interface (Garmin) | n/a |
+
+The RTSP server (`rtsp.py`) plays a pre-encoded H.264 file. It supports RTP
+over the RTSP TCP connection only, H.264 only, and starts mid-GOP so a client
+must wait for a key frame. Real cameras may also offer UDP, send audio, require
+a session token first (some Ambarella models, JSON on TCP 7878), or stream
+H.265. DDPAI (193.168.0.1, raw H.264 on TCP 6200 after `cmd.cgi` session
+commands; hackaday.io project 167990) is not simulated.
+

@@ -12,8 +12,10 @@ class AppSettings {
     this.feedUrl = defaultFeedUrl,
     this.sampleFeedOnly = true,
     this.geofenceRadiusM = 120,
-    this.deviceId = 'cam2wzdx-phone',
-    this.adapter = 'novatek',
+    this.profile = 'auto',
+    this.rtspPort = defaultRtspPort,
+    this.phoneCameraFallback = false,
+    this.directionCheck = true,
     this.routeFormat = 'geojson',
   });
 
@@ -21,6 +23,7 @@ class AppSettings {
   static const defaultDashcamHost = String.fromEnvironment('DASHCAM_HOST', defaultValue: '10.0.2.2');
   static const defaultCmdPort = int.fromEnvironment('DASHCAM_CMD_PORT', defaultValue: 8080);
   static const defaultStreamPort = int.fromEnvironment('DASHCAM_STREAM_PORT', defaultValue: 8192);
+  static const defaultRtspPort = int.fromEnvironment('DASHCAM_RTSP_PORT', defaultValue: 0);
   static const defaultFeedUrl = String.fromEnvironment(
     'WZDX_URL',
     defaultValue: 'https://api.depot.fdot.gov/wzdx-latest',
@@ -39,8 +42,19 @@ class AppSettings {
   final String feedUrl;
   final bool sampleFeedOnly;
   final double geofenceRadiusM;
-  final String deviceId;
-  final String adapter;
+
+  /// A dashcam profile id from assets/dashcam_profiles.json, or `auto` to
+  /// detect the dashcam each time monitoring starts.
+  final String profile;
+
+  /// RTSP live-view port. 0 means the profile's own port (554 on a real dashcam).
+  final int rtspPort;
+
+  /// Use the phone's own camera when the dashcam gives no pictures.
+  final bool phoneCameraFallback;
+
+  /// Capture only when driving the way the work zone's traffic flows.
+  final bool directionCheck;
   final String routeFormat;
 
   String get verifyUrl {
@@ -61,8 +75,10 @@ class AppSettings {
     String? feedUrl,
     bool? sampleFeedOnly,
     double? geofenceRadiusM,
-    String? deviceId,
-    String? adapter,
+    String? profile,
+    int? rtspPort,
+    bool? phoneCameraFallback,
+    bool? directionCheck,
     String? routeFormat,
   }) {
     return AppSettings(
@@ -78,8 +94,10 @@ class AppSettings {
       feedUrl: feedUrl ?? this.feedUrl,
       sampleFeedOnly: sampleFeedOnly ?? this.sampleFeedOnly,
       geofenceRadiusM: geofenceRadiusM ?? this.geofenceRadiusM,
-      deviceId: deviceId ?? this.deviceId,
-      adapter: adapter ?? this.adapter,
+      profile: profile ?? this.profile,
+      rtspPort: rtspPort ?? this.rtspPort,
+      phoneCameraFallback: phoneCameraFallback ?? this.phoneCameraFallback,
+      directionCheck: directionCheck ?? this.directionCheck,
       routeFormat: routeFormat ?? this.routeFormat,
     );
   }

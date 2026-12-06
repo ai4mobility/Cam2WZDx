@@ -10,12 +10,15 @@ import '../src/feed_cache.dart';
 import '../src/feed_loader.dart';
 import '../src/location.dart';
 import '../src/monitor.dart';
+import '../src/phone_camera.dart';
 import '../src/platform_bridge.dart';
+import '../src/profiles.dart';
 import '../src/queue_store.dart';
 import '../src/records.dart';
 import '../src/replay.dart';
 import '../src/settings.dart';
 import '../src/settings_store.dart';
+import '../src/setup.dart';
 import '../src/upload_queue.dart';
 import 'history_page.dart';
 import 'settings_page.dart';
@@ -34,6 +37,8 @@ class _HomePageState extends State<HomePage> {
   String phase = 'Idle';
   String? error;
   String feedDetail = 'Work zones load when you start.';
+  String dashcamDetail = '';
+  PhoneCameraAdapter? _phoneCamera;
   MonitorSnapshot? snap;
   final List<CaptureRecord> history = [];
   MonitorSession? _session;
@@ -101,15 +106,18 @@ class _HomePageState extends State<HomePage> {
         await ensureAndroidLocationPermission();
       }
       await ForegroundBridge.start('Advisory work-zone monitoring');
+      if (mounted) setState(() => phase = 'Looking for the dashcam');
       final transport = await _dashcamTransport();
-      final DashcamAdapter adapter = settings.adapter == 'fake'
-          ? FakeDashcamAdapter(host: settings.dashcamHost, streamPort: settings.streamPort, transport: transport)
-          : NovatekHttpAdapter(
-              host: settings.dashcamHost,
-              cmdPort: settings.cmdPort,
-              streamPort: settings.streamPort,
-              transport: transport,
-            );
+      final wantPhone = settings.phoneCameraFallback || settings.profile == phoneCameraOnly;
+      final phoneCamera = wantPhone ? (_phoneCamera ??= PhoneCameraAdapter()) : null;
+      final setup = await setUpDashcam(
+        settings: settings,
+        profiles: ProfileSet.parse(await rootBundle.loadString('assets/dashcam_profiles.json')),
+        transport: transport,
+        gateway: await DashcamWifiBridge.gateway(),
+        phoneCamera: phoneCamera,
+      );
+      final DashcamAdapter adapter = setup.adapter;
       final queue = UploadQueue(transport: HttpUploadTransport(), store: await openUploadStore());
       await queue.restore();
       _queue = queue;
@@ -117,8 +125,8 @@ class _HomePageState extends State<HomePage> {
         zones: feed.zones,
         dashcam: adapter,
         queue: queue,
-        deviceId: settings.deviceId,
         verifyUrl: settings.verifyUrl,
+        directionCheck: settings.directionCheck,
         frameCount: settings.frameCount,
         radiusM: settings.geofenceRadiusM,
         onUpdate: (snapshot) {
@@ -158,10 +166,12 @@ class _HomePageState extends State<HomePage> {
       if (!mounted) return;
       setState(() {
         feedDetail = feed.detail;
+        dashcamDetail = setup.description;
         phase = settings.replayMode ? 'Playing the replay route' : 'Waiting for GPS';
       });
     } on Object catch (e) {
       await ForegroundBridge.stop();
+      if (settings.bindWifi) await DashcamWifiBridge.stop();
       if (!mounted) return;
       setState(() {
         running = false;
@@ -172,6 +182,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<DashcamTransport> _dashcamTransport() async {
+    if (settings.profile == phoneCameraOnly) return HttpDashcamTransport();
     if (!settings.bindWifi) return HttpDashcamTransport();
     if (settings.dashcamSsid.trim().isEmpty) {
       throw StateError('Enter the dashcam Wi-Fi SSID before binding.');
@@ -201,6 +212,8 @@ class _HomePageState extends State<HomePage> {
     if (settings.bindWifi) {
       await DashcamWifiBridge.stop();
     }
+    await _phoneCamera?.dispose();
+    _phoneCamera = null;
     if (!mounted) return;
     setState(() {
       running = false;
@@ -212,6 +225,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _flushTimer?.cancel();
     unawaited(_sub?.cancel());
+    unawaited(_phoneCamera?.dispose());
     super.dispose();
   }
 
@@ -258,9 +272,10 @@ class _HomePageState extends State<HomePage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Checker ${settings.serverUrl}, dashcam ${settings.dashcamHost} '
-                  '(ports ${settings.cmdPort} / ${settings.streamPort}). '
-                  'On the Android emulator those hosts are 10.0.2.2. Choose Replay, then start.',
+                  'Checker ${settings.serverUrl}. '
+                  'Dashcam: ${settings.profile == 'auto' ? 'found automatically' : settings.profile}'
+                  '${settings.dashcamHost.isEmpty ? '' : ', tried first at ${settings.dashcamHost}'}. '
+                  'On the Android emulator the Mac is 10.0.2.2. Choose Replay, then start.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -276,6 +291,7 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(feedDetail),
+                      if (dashcamDetail.isNotEmpty) Text(dashcamDetail),
                       const SizedBox(height: 6),
                       Text(_positionLine()),
                       if (snap?.zone != null) Text('Nearest: ${snap!.zone!.name}'),
