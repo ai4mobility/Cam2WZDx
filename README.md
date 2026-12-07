@@ -1,14 +1,15 @@
 # Cam2WZDx
 
-Advisory research prototype for a University of South Florida transportation
-project. A driver's Android phone talks
-to a consumer Wi-Fi dashcam. When GPS enters a work-zone geofence from the
+Cam2WZDx uses the dashcam a driver already has to check whether a listed work
+zone is really active and whether workers are present. A driver's Android phone
+talks to a consumer Wi-Fi dashcam. When GPS enters a work-zone geofence from the
 [FDOT WZDx feed](https://api.depot.fdot.gov/wzdx-latest), the phone grabs about
 ten frames, a checker looks for work-zone activity and workers, and the verdict
 is published in **our** WZDx feed. We cannot write to FDOT's feed.
 
-This system never touches vehicle controls. A verdict is a visual check for
-research, not a driving instruction.
+This is an advisory research prototype from the University of South Florida.
+It never touches vehicle controls. A verdict is a visual check for research,
+not a driving instruction.
 
 ```
  phone (Flutter, Android 10+)
