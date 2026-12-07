@@ -39,7 +39,7 @@ beside the agency feed. It does not replace that feed.
 
 ## How a driver uses it
 
-<img src="docs/media/concept-driver.jpg" alt="Illustration of a driver at the wheel. A dashcam is mounted on the windshield, and a phone on the dashboard shows a check mark. Traffic cones are visible ahead. A second phone in the foreground shows a design mock-up of Cam2WZDx: a map, the word Verified, work zone ACTIVE, and workers Present." width="520">
+<img src="docs/media/concept-driver.png" alt="Illustration of a driver at the wheel. A dashcam is mounted on the windshield, and a phone on the dashboard shows a check mark. Traffic cones are visible ahead. A second phone in the foreground shows the whole design mock-up of Cam2WZDx: a map, Verified, work zone ACTIVE, workers Present, and work zone feed Updated." width="520">
 
 *Illustration, not a photograph and not a screenshot of the running app. The equipment is a windshield dashcam and a phone. The phone screens are design mock-ups.*
 
@@ -253,8 +253,9 @@ footage only.
 
 The network figure at the top of this page is cropped from slide 2 of the
 deck. The driver figure under [How a driver uses it](#how-a-driver-uses-it)
-is cropped from slide 1. Both are illustrations. The phone screens in the
-driver figure are design mock-ups, not screenshots of the running app.
+is rebuilt from the slide 1 artwork, with a transparent background and the
+whole phone visible. Both are illustrations. The phone screens in the driver
+figure are design mock-ups, not screenshots of the running app.
 
 The deck follows the same story as the video: the gap in today's feeds, how a
 driver uses the app, three worked examples (an active highway zone, workers
