@@ -67,8 +67,21 @@ def test_unknown_direction_and_inactive_do_not_claim_verified_work():
     assert props["core_details"]["direction"] == "unknown"
     assert "related_road_events" not in props["core_details"]
     assert props["is_start_date_verified"] is False
-    assert props["worker_presence"]["are_workers_present"] is False
+    assert "worker_presence" not in props          # not seen is not published as not present
+    assert props["cam2wzdx_verification"]["worker_seen"] is False
     assert props["cam2wzdx_verification"]["status"] == "INACTIVE"
+
+
+def test_active_without_a_worker_leaves_worker_presence_out():
+    feature = build_feature(
+        _rec(status="ACTIVE", worker_present=False),
+        feature_id="id3", created="2026-12-06T18:00:00Z", start_date="2026-12-06T18:00:00Z",
+        now="2026-12-06T18:00:01Z",
+    )
+    props = feature["properties"]
+    assert props["is_start_date_verified"] is True
+    assert "worker_presence" not in props
+    assert props["cam2wzdx_verification"]["worker_seen"] is False
 
 
 def test_store_upserts_and_filters(tmp_path):

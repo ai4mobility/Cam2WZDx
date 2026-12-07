@@ -107,7 +107,7 @@ def build_feature(rec: dict, *, feature_id: str, created: str, start_date: str, 
         "spec_note": "Cam2WZDx extension. Not part of WZDx v4.2.",
         "status": status,
         "votes": rec.get("votes") or "",
-        "worker_present": worker,
+        "worker_seen": worker,
         "evidence_labels": rec.get("labels") or {},
         "evidence_score": rec.get("evidence"),
         "backend": rec.get("backend"),
@@ -140,15 +140,19 @@ def build_feature(rec: dict, *, feature_id: str, created: str, start_date: str, 
         "is_end_position_verified": False,
         "location_method": "other",
         "vehicle_impact": "unknown",
-        "worker_presence": {
-            "are_workers_present": worker,
+        "cam2wzdx_verification": verification,
+    }
+    # A camera pass can show that workers are there. It cannot show that nobody is: workers can be
+    # out of view or too small in the picture. So worker_presence is written only when a worker
+    # was seen, and is left out otherwise. "Not seen" is never published as "not present".
+    if worker:
+        props["worker_presence"] = {
+            "are_workers_present": True,
             "method": "camera-monitoring",
             "worker_presence_last_confirmed_date": iso(observed),
             "confidence": _confidence(status, worker, rec.get("votes") or ""),
             "definition": ["humans-in-right-of-way"],
-        },
-        "cam2wzdx_verification": verification,
-    }
+        }
     if related:
         props["core_details"]["related_road_events"] = related
     return {

@@ -357,9 +357,12 @@ them:
 - Consumers should filter on `cam2wzdx_verification.status == "ACTIVE"`
   before treating a feature as confirmed activity. INACTIVE and UNCERTAIN
   are published too, so a negative check is visible.
+- `worker_presence` is written only when a worker was seen. When none was
+  seen it is left out: a camera pass cannot show that nobody is there, so
+  "not seen" is never published as "not present".
+  `cam2wzdx_verification.worker_seen` says what the camera saw.
 - `worker_presence.definition` is `humans-in-right-of-way`. The model or the
-  heuristic cannot tell "working" from "present". Confidence is `low` unless
-  a worker was seen.
+  heuristic cannot tell "working" from "present".
 
 A matched FDOT event id is stored in `source_feed_event_id` and, when present,
 as `related_road_events` of type `related-work-zone`.
