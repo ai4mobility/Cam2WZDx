@@ -1,5 +1,287 @@
 # Cam2WZDx
 
+Cam2WZDx is a research prototype that uses a driver's existing dashcam to check
+whether a listed work zone is active and whether workers are present, then
+publishes that check in [Work Zone Data Exchange (WZDx)](https://github.com/usdot-jpo-ode/wzdx)
+format. When a pass matches an agency event, the verification is linked to
+that event. Cam2WZDx never edits the agency feed.
+
+Developed by the MOTIF Lab, University of South Florida (PI: Dr. Hao Zhou).
+Cam2WZDx is proposed for the FHWA Great American Digital Corridors (GADC)
+program.
+
+The first part of this page is for transportation agency staff and reviewers.
+Build and run instructions follow under [For developers](#for-developers).
+
+- [The problem](#the-problem)
+- [How a driver uses it](#how-a-driver-uses-it)
+- [What happens in a work zone](#what-happens-in-a-work-zone)
+- [What changes in the feed](#what-changes-in-the-feed)
+- [Who benefits](#who-benefits)
+- [Status](#status)
+- [Materials](#materials)
+- [For developers](#for-developers)
+
+## The problem
+
+A WZDx feed tells a navigation app where a work zone is planned: which road,
+which direction, and the planned dates. It does not say whether work is
+happening when a driver arrives, or whether workers are in the roadway.
+Listings go out of date, and an agency cannot send staff to look at every zone.
+
+Cam2WZDx checks those listings with equipment many drivers already carry: a
+consumer Wi-Fi dashcam on the windshield, and a phone. It adds a camera check
+beside the agency feed. It does not replace that feed.
+
+## How a driver uses it
+
+1. **Install the app** on an Android phone (Android 10 or newer).
+2. **Pair the dashcam once**, over the dashcam's own Wi-Fi.
+3. **Drive as usual.** After pairing, the app is meant to wait quietly until
+   the car enters a listed work zone. There is nothing to tap while driving.
+
+No new sensor is mounted on the car. The software in this repository is the
+phone app and a checker service that receives the pictures. In the prototype,
+pairing and driving have been run against the dashcam simulator and against
+replayed routes. They have not been tried with a dashcam on a public road.
+See [Status](#status).
+
+## What happens in a work zone
+
+When the phone's location enters a listed work zone, and the car is heading
+the way that zone's traffic flows, the app takes about ten pictures from the
+dashcam. (If the zone's direction is unknown, that heading check is skipped.)
+The checker looks for cones, drums, barriers, temporary signs, work vehicles,
+and workers.
+
+The checker used for this work is a YOLO11n object detector, a small vision
+model, fine-tuned on the Carnegie Mellon University ROADWork dataset. It calls
+the zone **active** when at least 3 of the last 5 pictures show a work zone.
+Otherwise the status is **inactive** or **uncertain**. The precise rule is in
+[Checker API](#checker-api). If the trained weights are not installed, a
+color-based stand-in runs instead, so a laptop demo still returns a verdict.
+That stand-in is not the ROADWork model. See
+[What the demo is, and is not](#what-the-demo-is-and-is-not).
+
+The app then sends one short status to Cam2WZDx's own WZDx feed and links it
+to the agency event it was checked against. The prototype reads work-zone
+locations from the [Florida Department of Transportation (FDOT) public WZDx
+feed](https://api.depot.fdot.gov/wzdx-latest). If that live feed cannot be
+reached, the app uses a cached copy and then a bundled sample. A setting can
+skip the live feed and use the bundled sample directly. The feed address is
+also a setting, so another WZDx source can be used.
+
+## What changes in the feed
+
+The agency record is the plan. The Cam2WZDx record is a later visual check,
+published separately and linked back. The two records below are a shortened
+example. The values are illustrative. They are not an FDOT event. Field names
+match the verification feed this repository publishes.
+
+Before, the agency record (unchanged by Cam2WZDx):
+
+```json
+{
+  "type": "Feature",
+  "properties": {
+    "core_details": {
+      "event_type": "work-zone",
+      "road_names": ["Main St"],
+      "direction": "northbound"
+    },
+    "start_date": "2026-12-01T12:00:00Z",
+    "end_date": "2026-12-20T23:00:00Z",
+    "is_start_date_verified": false,
+    "vehicle_impact": "some-lanes-closed"
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [[-82.4139, 28.0600], [-82.4139, 28.0640]]
+  }
+}
+```
+
+After, one feature in the Cam2WZDx verification feed, for a pass that saw an
+active zone and a worker:
+
+```json
+{
+  "type": "Feature",
+  "properties": {
+    "core_details": {
+      "event_type": "work-zone",
+      "data_source_id": "cam2wzdx-usf",
+      "road_names": ["Main St"],
+      "direction": "northbound",
+      "update_date": "2026-12-06T14:41:05Z",
+      "related_road_events": [
+        { "type": "related-work-zone", "id": "agency-event-id" }
+      ]
+    },
+    "start_date": "2026-12-06T14:41:00Z",
+    "end_date": "2026-12-06T15:11:00Z",
+    "is_start_date_verified": true,
+    "is_end_date_verified": false,
+    "is_start_position_verified": true,
+    "is_end_position_verified": false,
+    "vehicle_impact": "unknown",
+    "location_method": "other",
+    "worker_presence": {
+      "are_workers_present": true,
+      "method": "camera-monitoring",
+      "worker_presence_last_confirmed_date": "2026-12-06T14:41:00Z",
+      "definition": ["humans-in-right-of-way"]
+    },
+    "cam2wzdx_verification": {
+      "status": "ACTIVE",
+      "votes": "5/5",
+      "worker_seen": true,
+      "source_feed_event_id": "agency-event-id",
+      "advisory_only": true,
+      "end_date_assumed": true
+    }
+  },
+  "geometry": { "type": "MultiPoint", "coordinates": [[-82.4139, 28.0620]] }
+}
+```
+
+How to read the difference:
+
+- `related_road_events` and `source_feed_event_id` point at the agency event.
+  The agency feature is not overwritten.
+- `is_start_date_verified: true` means the camera called the zone active.
+  `start_date` on this record is the time of the check, not the day work was
+  planned to begin.
+- `end_date` is 30 minutes after the check, a freshness window
+  (`end_date_assumed`). It is not an observed end of work, and
+  `is_end_date_verified` stays false.
+- `vehicle_impact` stays `unknown`. Lane closures are not estimated, so the
+  agency's `some-lanes-closed` is not copied and not confirmed.
+- The geometry is the point where the pictures were taken, not the length of
+  the work zone.
+- `worker_presence` is written only when a worker was seen. When none was
+  seen, that block is left out: a camera pass cannot show that nobody is
+  there. `cam2wzdx_verification.worker_seen` records what the camera saw.
+  `definition` is `humans-in-right-of-way`: the model cannot tell "working"
+  from "present".
+- The published `worker_presence` object also includes `confidence`, a label
+  the checker assigns from the vote. For a worker seen with at least 3
+  agreeing pictures, that label is `high`. It is not a calibrated probability.
+- A pass can also come back inactive where the agency still lists a zone. The
+  feed then carries `status: "INACTIVE"` and a cross-check of
+  `feed_lists_event_camera_sees_none`. That is a flag for the agency. The
+  agency record is still unchanged.
+
+The full field notes are under [Verification feed](#verification-feed).
+
+## Who benefits
+
+- **State departments of transportation and work-zone managers** can see which
+  listed zones a camera pass called active, and which listings a pass did not
+  confirm, without a change to their own feed.
+- **Navigation apps** that read WZDx can pass the verification on to drivers:
+  slow down, workers are present, or consider another route. Cam2WZDx publishes
+  the feed. Sending those alerts is the navigation app's role.
+- **Road workers** benefit when drivers are warned that a crew is on site.
+  The warning depends on a worker having been seen in the pictures, and on an
+  app that reads the feed.
+- **Connected and automated vehicles** can read the same WZDx record. The
+  record is advisory. It is not a control message, and this system never
+  controls the vehicle.
+
+## Status
+
+Cam2WZDx is a **working prototype**.
+
+- It has been tested by replaying recorded road footage through the software,
+  and with a dashcam simulator on a laptop. There has been no test on a public
+  road, and no test with a real dashcam. No dashcam profile in this repository
+  has been checked against a physical camera.
+- The trained YOLO11n weights are not stored in this repository. A documented
+  replay of highway footage is described under
+  [the real-footage demo](#the-same-demo-with-real-footage-and-the-trained-detector).
+  That run is a demonstration. It is not an accuracy evaluation. On that
+  highway clip the detector confirmed work-zone devices and did not detect
+  workers who were far behind a barrier and very small in the frame. Worker
+  presence at highway distance is a known weak point of this small model.
+- **Advisory only.** The app never steers, brakes, or otherwise controls the
+  vehicle. A verdict is a visual check for research, not a driving instruction.
+- The public verification feed (`GET /feed/wzdx`) carries no pictures and no
+  driver, phone, or vehicle identifier. Each pass is uploaded with a new
+  random id, and that id is not copied into the feed.
+- **Not done yet:** blurring faces and license plates, and deleting frames
+  after the check. The checker still saves uploaded pictures to its own disk
+  unless `SAVE_FRAMES=0`. Those files are not part of the public feed. See
+  [Privacy and direction of travel](#privacy-and-direction-of-travel).
+
+Planned next, and not yet done: a road test with an Android phone and a
+consumer dashcam, a pilot with a partner agency on selected work zones, and a
+comparison of the camera's calls with agency records.
+
+## Materials
+
+Outreach for the GADC proposal. Naming that program here, on the deck cover,
+and in the video means the work is **proposed for** the program.
+
+### Introduction (1 minute 45 seconds)
+
+[![Illustrated still from the Cam2WZDx introduction. A driver sits at the wheel with a windshield dashcam; the scene is AI-generated and marked Illustrative. The phone screen is a design mock-up.](docs/media/intro-poster.jpg)](docs/media/Cam2WZDx-intro-720p.mp4)
+
+[Watch the introduction](docs/media/Cam2WZDx-intro-720p.mp4) (MP4, 720p, about
+4.9 MB). The still above is a frame from the video and links to the same file.
+
+The video uses **AI-generated scenes, marked Illustrative**, and **synthetic
+narration** (generated speech, not a recorded narrator). There is no music.
+The driving scenes are illustrations. The work-zone pictures inside the video
+are the recorded frames described in the credits. Phone screens in the video
+and in the still are design mock-ups. Feed values shown on screen are
+examples. A closing line states that the prototype has been tested on replayed
+footage only.
+
+### Use-case deck (14 slides)
+
+- [Use-case deck (PDF)](docs/media/Cam2WZDx-use-case-v5.pdf)
+- [Use-case deck (PowerPoint)](docs/media/Cam2WZDx-use-case-v5.pptx)
+
+The deck follows the same story as the video: the gap in today's feeds, how a
+driver uses the app, three worked examples (an active highway zone, workers
+present, and a listing the camera did not confirm), the before-and-after
+record, who benefits, and the prototype's limits. Example feed values in the
+deck are labeled as examples. Slide 8 shows `are_workers_present: false` for a
+pass with no worker in view. The software omits `worker_presence` in that
+case and sets `worker_seen` to false. It does not publish "not seen" as
+"not present".
+
+### Credits
+
+- **CMU ROADWork** (Ghosh et al., ICCV 2025), Open Data Commons Attribution
+  License (ODC-By) 1.0. The five in-zone pictures in the video are
+  validation-split frames from one Pittsburgh highway drive in that dataset
+  (frames 00960, 01020, 01080, 01110, and 01170 of drive
+  `pittsburgh_ac7073903cec4d839725cac61b976eb6_000001_`). Those are the frames
+  `python/footage/prepare_highway.py` uses to build the replay clip. License
+  plates in those frames were blurred. The detection boxes are output of this
+  project's ROADWork-trained YOLO11 detector, run through
+  `python/server/workzone.py` on those frames, and are marked "Prototype
+  output on recorded footage". Dataset:
+  [ROADWork](https://www.cs.cmu.edu/~ILIM/roadwork_dataset/),
+  [doi:10.1184/R1/26093197](https://doi.org/10.1184/R1/26093197),
+  [github.com/anuragxel/roadwork-dataset](https://github.com/anuragxel/roadwork-dataset).
+  The clips are not in this repository.
+- **Dashcam figure in the video.** The video states: "About 1 in 5 U.S. car
+  owners has a dashcam installed." Source: Nationwide, *Driving Behaviors 2025
+  Survey Findings*, Edelman Data & Intelligence (DXI), online survey of 1,000
+  U.S. adult car owners, fielded March 4–19, 2025, p. 24, question 22, "Do you
+  currently have a dashcam installed in your car?" (20 percent).
+  [Survey PDF](https://news.nationwide.com/download/bc535e7b-4dd6-49f9-89d3-a5fa7de30f23/nationwidedrivingbehaviors2025report-consumersandcommercialdrivers.pdf).
+  [Press release](https://news.nationwide.com/new-survey-signals-drivers-are-more-distracted-than-they-appear/).
+  This is an insurer-commissioned survey, not a government statistic.
+- **Illustrative scenes.** The opening work zone, the aerial highway, and the driver at the wheel were generated as illustrations and are tagged Illustrative on screen. They are not photographs of a deployment.
+- **Narration** is synthetic. On-screen text keeps the spellings Cam2WZDx and WZDx.
+- **Ultralytics YOLO**, used only when the ROADWork detector is enabled on the checker, is AGPL-3.0. It is not part of the phone app. See [License](#license) and `NOTICE`.
+
+## For developers
+
 Cam2WZDx uses the dashcam a driver already has to check whether a listed work
 zone is really active and whether workers are present. A driver's Android phone
 talks to a consumer Wi-Fi dashcam. When GPS enters a work-zone geofence from the
@@ -319,8 +601,9 @@ the service exists. This is a research prototype, not a production tracker.
 
 `POST /verify` JSON body: `device_id`, `lat`, `lon`, `frames_b64` (up to 20
 JPEGs), optional `source_event_id`, `road_names`, `direction`, `reset_vote`.
-The 3-of-5 vote runs across the batch. One feature is upserted per device and
-source event.
+The 3-of-5 vote runs across the batch. One feature is kept per work zone: the
+agency event id, or a location cell of about 100 m when there is no id. A
+later pass updates that feature. The pass id is not stored on it.
 
 `POST /frames` accepts one JPEG (raw or multipart field `file`) and the
 headers `X-Device-Id`, `X-Timestamp`, `X-Lat`, `X-Lon`, `X-Brief`. A GPS fix
@@ -414,3 +697,11 @@ sample" is turned off, then a cached copy, then the sample.
 ## License
 
 Apache-2.0. See `LICENSE` and `NOTICE`.
+
+Third-party terms for optional pieces are in `NOTICE`. Ultralytics YOLO, used
+only as an optional detector on the checker, is AGPL-3.0. The CMU ROADWork
+dataset (Ghosh et al., ICCV 2025), used to train that detector and to build
+the replayed demo clips, is ODC-By 1.0. Those clips are not in this
+repository. The phone app does not bundle either one.
+
+Developed by the MOTIF Lab, University of South Florida (PI: Dr. Hao Zhou).
