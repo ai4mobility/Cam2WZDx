@@ -6,6 +6,10 @@ publishes that check in [Work Zone Data Exchange (WZDx)](https://github.com/usdo
 format. When a pass matches an agency event, the verification is linked to
 that event. Cam2WZDx never edits the agency feed.
 
+<img src="docs/media/concept-network.png" alt="Illustration of a highway with many cars. Cars marked with a dashcam send a verification up to a cloud labeled Work zone data feed, WZDx / CWZ. Alerts come back down to every car: Work zone ahead, slow down; Workers present; and Lane closed, consider another route. A coned work area sits on the right shoulder." width="780">
+
+*Illustration, not a photograph and not an app screenshot. Cars that carry a dashcam and the app verify a work zone and update the shared feed. Alerts from that feed go back to every car. The three panels are example messages a navigation app might show. This prototype does not estimate which lanes are closed.*
+
 Developed by the MOTIF Lab, University of South Florida (PI: Dr. Hao Zhou).
 Cam2WZDx is proposed for the FHWA Great American Digital Corridors (GADC)
 program.
@@ -34,6 +38,10 @@ consumer Wi-Fi dashcam on the windshield, and a phone. It adds a camera check
 beside the agency feed. It does not replace that feed.
 
 ## How a driver uses it
+
+<img src="docs/media/concept-driver.jpg" alt="Illustration of a driver at the wheel. A dashcam is mounted on the windshield, and a phone on the dashboard shows a check mark. Traffic cones are visible ahead. A second phone in the foreground shows a design mock-up of Cam2WZDx: a map, the word Verified, work zone ACTIVE, and workers Present." width="520">
+
+*Illustration, not a photograph and not a screenshot of the running app. The equipment is a windshield dashcam and a phone. The phone screens are design mock-ups.*
 
 1. **Install the app** on an Android phone (Android 10 or newer).
 2. **Pair the dashcam once**, over the dashcam's own Wi-Fi.
@@ -242,6 +250,11 @@ footage only.
 
 - [Use-case deck (PDF)](docs/media/Cam2WZDx-use-case-v5.pdf)
 - [Use-case deck (PowerPoint)](docs/media/Cam2WZDx-use-case-v5.pptx)
+
+The network figure at the top of this page is cropped from slide 2 of the
+deck. The driver figure under [How a driver uses it](#how-a-driver-uses-it)
+is cropped from slide 1. Both are illustrations. The phone screens in the
+driver figure are design mock-ups, not screenshots of the running app.
 
 The deck follows the same story as the video: the gap in today's feeds, how a
 driver uses the app, three worked examples (an active highway zone, workers
