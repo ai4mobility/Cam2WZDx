@@ -206,6 +206,7 @@ def test_rtsp_clip_becomes_an_active_verification(sim, tmp_path, monkeypatch):
     assert "H264/90000" in sdp and "sprop-parameter-sets=" in sdp
     first = split_nals(clip)[0][0] & 0x1F
     assert first in (7, 8, 5), "the clip must start at a key frame so it can be decoded"
+    monkeypatch.setenv("WZ_BACKEND", "heuristic")   # drawn scenes: not the trained detector, even if its weights are present
     monkeypatch.setattr(appmod, "DATA_DIR", tmp_path)
     monkeypatch.setattr(appmod, "WZDX_ENABLE", False)
     monkeypatch.setattr(appmod, "SAVE_ANNOTATED", False)

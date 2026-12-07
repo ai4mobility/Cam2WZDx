@@ -224,6 +224,42 @@ Then open <http://127.0.0.1:8000/feed/wzdx>. Restart the simulator with
 `--family novatek-rtsp` (add `--rtsp-port 8554` to the `dart` commands),
 `blackvue` or `closed` to show other dashcams.
 
+### The same demo with real footage and the trained detector
+
+Put the trained weights at `python/server/weights/roadwork_yolo11.pt` and
+install the ML extras (`pip install -r python/requirements-ml.txt`). The
+simulator can then play any video file as the dashcam's live view.
+
+```zsh
+# once: build a short highway clip from five CMU ROADWork frames
+cd python && pip install remotezip && python footage/prepare_highway.py
+
+# 1. simulated dashcam playing that clip (or any MP4: --video path/to/clip.mp4)
+python sim/dashcam_sim.py --video footage/clips/hw01.mp4 --loop
+
+# 2. checker with the trained detector
+WZ_BACKEND=roadwork WZDX_ENABLE=0 uvicorn server.app:app --port 8000
+
+# 3. the "phone"; --save-frames keeps what was captured so you can look at it
+cd app && dart run tool/drive.dart --host 127.0.0.1 --cmd-port 8080 --save-frames frames
+```
+
+For the video-stream (RTSP) path, turn a clip into an H.264 file first:
+`python sim/make_h264.py --video clip.mp4 --out clip.h264`, then start the
+simulator with `--family novatek-rtsp --h264 clip.h264` and add
+`--rtsp-port 8554` to the `dart` command.
+
+What a run on 2026-12-06 showed, with no accuracy claim behind it: the highway
+frames gave ACTIVE 5/5 from barriers, vertical panels, an arrow board and work
+vehicles, but the workers that ROADWork labels in those frames (far behind the
+barrier, under 30 pixels tall in the full-size picture) were not detected. A
+street clip with workers a few car lengths away gave ACTIVE with workers seen,
+with worker scores close to the 0.5 cut-off. Worker presence on highways is the
+weak point of this small detector.
+
+ROADWork is Ghosh et al., ICCV 2025, Carnegie Mellon University, ODC-By 1.0.
+Credit it wherever the footage is shown.
+
 ## Privacy and direction of travel
 
 - **No device ID.** Each pass through a work zone is sent with a new random

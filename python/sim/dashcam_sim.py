@@ -56,7 +56,10 @@ class FrameSource(threading.Thread):
     def __init__(self, a):
         super().__init__(daemon=True)
         self.a = a
-        pl = json.load(open(a.playlist))
+        if getattr(a, "video", None):      # one video file, no playlist needed
+            pl = {"clips": [{"id": Path(a.video).stem[:24], "file": str(Path(a.video).resolve()), "scene": "file"}]}
+        else:
+            pl = json.load(open(a.playlist))
         base = Path(a.playlist).parent
         self.clips = []
         for c in pl["clips"]:
@@ -132,6 +135,7 @@ class FrameSource(threading.Thread):
         period = 1.0 / self.a.fps
         self.go.wait()
         t_next = time.monotonic()
+        start_at = max(0.0, float(self.a.start_at or 0.0))   # first clip of the first pass only
         while True:
             for clip in self.clips:
                 cid, gps, scene = clip["id"], clip["gps"], clip["scene"]
@@ -140,7 +144,7 @@ class FrameSource(threading.Thread):
                     cap = cv2.VideoCapture(clip["path"])
                     src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
                     n_src = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-                    t_clip = 0.0
+                    t_clip, start_at = start_at, 0.0
                     src_idx = -1
                     frame = None
                     while True:
@@ -492,7 +496,10 @@ async def main_async(a):
         cam.rtsp = rtsp
         servers.append(await asyncio.start_server(rtsp.handle, a.host, a.rtsp_port))
         print(f"  Live view: rtsp://<this-mac>:{a.rtsp_port}/live  (H.264 from {a.h264})")
-    print(f"Playlist: {len(src.clips)} clips from {a.playlist}  (loop={a.loop})")
+    if a.video:
+        print(f"Video: {a.video}  (loop={a.loop})")
+    else:
+        print(f"Playlist: {len(src.clips)} clips from {a.playlist}  (loop={a.loop})")
     try:
         while True:
             await asyncio.sleep(1)
@@ -518,7 +525,11 @@ def parse_args(argv=None):
     p.add_argument("--h264", default=str(KIT / "sim" / "data" / "cones.h264"),
                    help="H.264 file the RTSP live view plays (make one with python/sim/make_h264.py)")
     p.add_argument("--playlist", default=str(KIT / "footage" / "playlist.json"))
+    p.add_argument("--video", default=None,
+                   help="play this one video file as the live view, in place of a playlist")
     p.add_argument("--start-clip", default=None, help="e.g. c07")
+    p.add_argument("--start-at", type=float, default=0.0,
+                   help="seconds into the first video clip to start from (demo aid: begin inside a work zone)")
     p.add_argument("--scene", default=None, choices=["cones", "cones-only", "empty", "file"],
                    help="override playlist scenes. cones draws cones and a vest; file plays MP4s")
     p.add_argument("--width", type=int, default=848)

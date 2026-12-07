@@ -29,7 +29,7 @@ Future<void> main(List<String> args) async {
 
   if (args.contains('--help') || args.contains('-h')) {
     stdout.writeln('usage: dart run tool/drive.dart [--server URL] [--host IP] [--cmd-port N] '
-        '[--stream-port N] [--rtsp-port N] [--reverse] [--tick-ms N]');
+        '[--stream-port N] [--rtsp-port N] [--reverse] [--tick-ms N] [--save-frames DIR]');
     return;
   }
   final settings = AppSettings(
@@ -57,9 +57,10 @@ Future<void> main(List<String> args) async {
 
   var results = 0;
   String? lastMessage;
+  final saveDir = opt('--save-frames');
   final session = MonitorSession(
     zones: zones,
-    dashcam: setup.adapter,
+    dashcam: saveDir == null ? setup.adapter : _SavingAdapter(setup.adapter, Directory(saveDir)),
     queue: UploadQueue(transport: HttpUploadTransport(), store: MemoryUploadStore()),
     verifyUrl: settings.verifyUrl,
     frameCount: settings.frameCount,
@@ -90,4 +91,26 @@ Future<void> main(List<String> args) async {
     stdout.writeln('Verified record: ${settings.serverUrl}/feed/wzdx');
   }
   exit(0);
+}
+
+/// Keeps a copy of what was captured, to look at after a demo. The phone app
+/// never does this.
+class _SavingAdapter implements DashcamAdapter {
+  _SavingAdapter(this.inner, this.dir);
+  final DashcamAdapter inner;
+  final Directory dir;
+  int _pass = 0;
+
+  @override
+  Future<Capture> capture(int n) async {
+    final got = await inner.capture(n);
+    _pass++;
+    dir.createSync(recursive: true);
+    for (var i = 0; i < got.jpegs.length; i++) {
+      File('${dir.path}/pass${_pass}_frame${(i + 1).toString().padLeft(2, '0')}.jpg').writeAsBytesSync(got.jpegs[i]);
+    }
+    if (got.isClip) File('${dir.path}/pass$_pass.${got.clipCodec ?? 'h264'}').writeAsBytesSync(got.clip!);
+    stdout.writeln('  saved the captured frames to ${dir.path}');
+    return got;
+  }
 }

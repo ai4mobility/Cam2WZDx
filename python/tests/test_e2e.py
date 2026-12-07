@@ -68,6 +68,7 @@ def sim_frames():
 
 
 def test_sim_frames_become_an_active_verification(sim_frames, tmp_path, monkeypatch):
+    monkeypatch.setenv("WZ_BACKEND", "heuristic")   # drawn scenes: not the trained detector, even if its weights are present
     monkeypatch.setattr(appmod, "DATA_DIR", tmp_path)
     monkeypatch.setattr(appmod, "WZDX_ENABLE", False)
     monkeypatch.setattr(appmod, "SAVE_ANNOTATED", False)
